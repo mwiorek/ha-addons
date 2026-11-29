@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0
+## 0.5.18
 - **Swedish.** New option `language` (`en` or `sv`). With `sv` the built-in Worlds are shown in Swedish: The World and its population, temperature, temperature now, economic output and GDP per person maps, day and night, with Swedish names for countries, cities, seas, mountains, rivers, undersea features and currents (Ryssland, Nordatlanten, Golfströmmen), and Swedish title plate, scale bar, tables and keys (Karta över Världen, Klockan runt jorden, Befolkningstäthet).
 - The add-on's own lettering follows the option too: the weather legend (*Observationer i Stockholm*, *Söndag den 21 juni, kl. 12·00*, *Frisk bris från S.V.*, the barometer words and a N/O/S/V compass), the home reading and the live keys' dates.
 - A map with no Swedish files (a map pack built before this release) is shown in English, so nothing goes missing when you switch. Swedish files sit beside the English ones as `<id>_sv_4k.png`, `<id>N_sv_4k.png` and `places/<id>_sv.json`, in a pack, my maps or the maps folder alike.
