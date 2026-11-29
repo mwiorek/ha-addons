@@ -22,28 +22,51 @@ PER_MAP = 14            # anchor places per map (the World gets more: it is the 
 SCALE = 0.5             # layouts are in 8K pixels, pictures are 4K
 
 
-def build(view_id, out=None):
-    """Write <out>/<view_id>.json (default artmode/places/); returns (path, number of places)."""
+def build(view_id, out=None, locked=None, map_id=None, recipe_id=None, lang="en"):
+    """Write <out>/<map_id or view_id>.json (default artmode/places/); returns (path, number of places).
+    locked: a label-editor locked layout (editor/apply.py) used in place of the saved layout.
+    lang: the map's language: its layout (<view>.layout.<lang>.json) and names; another language than English
+    writes <map_id>_<lang>.json, the file the add-on reads first in that language (artmode/files.py)."""
     import compose
     import geo
     import labels
     view = geo.VIEWS[view_id]
-    recipe = os.path.join(REPO, "maps", f"{view_id}.json")
+    recipe = os.path.join(REPO, "maps", f"{recipe_id or view_id}.json")
     R = json.load(open(recipe, encoding="utf-8"))
-    _, reserved = compose.ornament_layer(R, view, "en")
+    _, reserved = compose.ornament_layer(R, view, lang)
     reserved = list(reserved)
     import ornament_sheet
     if ornament_sheet.tier_of(view_id, ornament_sheet.load_rules()) == "T0":     # W1: its fixed ornaments
         import obstacles
         reserved += obstacles.for_view(view, R, map_id=view_id).reserved()
-    lay = labels.load_layout(os.path.join(REPO, "maps", f"{view_id}.layout.en.json"))
-    items, _ = compose.final_items(R, recipe, lay, reserved, True, "en", readonly=True)
+    if locked:
+        items = json.load(open(locked, encoding="utf-8"))["items"]
+        runs = {it["key"]: it for it in items if it.get("kind") == "city" and it.get("glyphs")}
+        merged = []
+        for it in items:
+            if it.get("kind") == "city" and it.get("dot") and not it.get("lines"):
+                run = runs.get(it["key"])
+                if run is not None:          # one city: the editor's name run carrying its dot
+                    merged.append(dict(run, dot=it["dot"]))
+            elif not (it.get("kind") == "city" and it.get("glyphs")):
+                merged.append(it)
+        items = merged + [r for k, r in runs.items() if not any(m.get("key") == k for m in merged)]
+    else:
+        src = R.get("layout_from") or f"maps/{view_id}.json"      # a variant (W1v) draws its base map's labels
+        lay = labels.load_layout(compose.paths(os.path.join(REPO, src), lang)[0])
+        RS = json.load(open(os.path.join(REPO, src), encoding="utf-8"))
+        items, _ = compose.final_items(RS, os.path.join(REPO, src), lay, reserved, True, lang, readonly=True)
     items = [i for i in items if not i.get("hidden") and not i.get("dropped") and i.get("lines")]
-    names = json.load(open(os.path.join(REPO, "labels", "en.json"), encoding="utf-8"))
+    names = labels.load_text(lang)
     cities = [c for c in items if c.get("kind") == "city" and c.get("dot")]
 
     def box(c):
         """The name's ink box as [x, y, w, h] in 4K px (labels.item_boxes, without the dot)."""
+        if c.get("glyphs") and c.get("lines"):        # a run (editor layouts): the union of its letters
+            bs = labels.item_boxes(dict(c, dot=None))
+            x0, y0 = min(b[0] for b in bs), min(b[1] for b in bs)
+            x1, y1 = max(b[2] for b in bs), max(b[3] for b in bs)
+            return [round(x0 * SCALE, 1), round(y0 * SCALE, 1), round((x1 - x0) * SCALE, 1), round((y1 - y0) * SCALE, 1)]
         if c.get("x") is None or not c.get("lines"):
             return None
         x0, y0, x1, y1 = labels.item_boxes(dict(c, dot=None))[0][:4]
@@ -77,9 +100,9 @@ def build(view_id, out=None):
                   round((r[3] - r[1]) * SCALE, 1)] for r in reserved]
     out = out or OUT
     os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, f"{view_id}.json")
+    path = os.path.join(out, f"{map_id or view_id}{'' if lang == 'en' else '_' + lang}.json")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
-        json.dump({"map": view_id, "places": places, "boxes": boxes, "ornaments": ornaments,
+        json.dump({"map": map_id or view_id, "places": places, "boxes": boxes, "ornaments": ornaments,
                    "legend_at": legend_spot(boxes, ornaments)}, f, ensure_ascii=False, indent=1)
     os.replace(path + ".tmp", path)
     return path, len(places)

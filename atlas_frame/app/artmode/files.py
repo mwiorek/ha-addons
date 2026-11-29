@@ -40,18 +40,43 @@ def folders():
     return [(src, d) for src, d in (("maps folder", EXTERNAL), ("my maps", OWN)) if d] + packs.folders()
 
 
+def localized(name):
+    """The file of `name` in the add-on's language (artmode/lang.py), or None in English. The suffix goes after
+    the map id: W1_4k > W1_sv_4k, W1L_k_4k > W1L_sv_k_4k, W1.json > W1_sv.json, W1L.live.json > W1L_sv.live.json."""
+    from . import lang
+    suf = lang.suffix()
+    if not suf:
+        return None
+    cut = min(i for i in (name.find("_"), name.find("."), len(name)) if i >= 0)
+    return name[:cut] + suf + name[cut:]
+
+
+def _names(name, local):
+    """`name`'s own-language file first (when `local` and the add-on is not in English), then `name`: a map not yet
+    drawn in the language shows in English rather than not at all."""
+    loc = localized(name) if local else None
+    return [loc, name] if loc else [name]
+
+
 def candidates(sub, name, builtin_dir):
-    """[(source, path)] in the order to try: the maps folder, my maps, then the built-in template."""
-    out = [(src, os.path.join(d, sub, name) if sub else os.path.join(d, name)) for src, d in folders()]
-    out.append(("template", os.path.join(builtin_dir, name)))
+    """[(source, path)] in the order to try: the maps folder, my maps, then the built-in template. A map's places
+    file and its live sidecar hold names, so each source offers its own-language copy first."""
+    local = sub == "places" or name.endswith(".live.json")
+    out = []
+    for n in _names(name, local):                      # the language first, in every source; then English
+        for src, d in folders() + [("template", None)]:
+            out.append((src, os.path.join(builtin_dir, n) if d is None
+                        else os.path.join(d, sub, n) if sub else os.path.join(d, n)))
     return out
 
 
 def picture_candidates(stem, builtin_dir):
-    """[(source, path)] for a map picture ("R1_4k"): each source in order, its .png before its .jpg."""
+    """[(source, path)] for a map picture ("R1_4k"): the language's copy (R1_sv_4k) in each source in order, then the
+    English one in each; each .png before its .jpg."""
     out = []
-    for src, d in folders() + [("template", builtin_dir)]:
-        out += [(src, os.path.join(d, stem + ext)) for ext in PICTURE_EXTS]
+    for n in _names(stem, True):
+        for src, d in folders() + [("template", builtin_dir)]:
+            out += [(src, os.path.join(d, n + ext)) for ext in PICTURE_EXTS]
     return out
 
 

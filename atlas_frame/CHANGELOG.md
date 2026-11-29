@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- **Swedish.** New option `language` (`en` or `sv`). With `sv` the built-in Worlds are shown in Swedish: The World and its population, temperature, temperature now, economic output and GDP per person maps, day and night, with Swedish names for countries, cities, seas, mountains, rivers, undersea features and currents (Ryssland, Nordatlanten, Golfströmmen), and Swedish title plate, scale bar, tables and keys (Karta över Världen, Klockan runt jorden, Befolkningstäthet).
+- The add-on's own lettering follows the option too: the weather legend (*Observationer i Stockholm*, *Söndag den 21 juni, kl. 12·00*, *Frisk bris från S.V.*, the barometer words and a N/O/S/V compass), the home reading and the live keys' dates.
+- A map with no Swedish files (a map pack built before this release) is shown in English, so nothing goes missing when you switch. Swedish files sit beside the English ones as `<id>_sv_4k.png`, `<id>N_sv_4k.png` and `places/<id>_sv.json`, in a pack, my maps or the maps folder alike.
+
 ## 0.5.17
 - The snow maps now show the **Southern Hemisphere** too: the Andes and Patagonia, New Zealand's Southern Alps, the Australian Alps, the Drakensberg, Antarctica and its sea ice. South of the equator the snow and ice come from NOAA's daily global GMASI chart (NESDIS STAR, 2 km, read at 4 km, about 6 MB a day, out about 02:30 UTC); the north keeps the IMS chart, which NOAA's analysts check. The two meet at the equator. Only a map that reaches south of the equator fetches it (W1S, and regions such as South America or Oceania); Europe and the other northern regions never do. One chart serves every snow map.
 - `sensor.atlas_frame` (`live`) on such a map: `stamp` gives both charts' dates, and `south`, `south_snow_km2` (snow outside Antarctica), `south_ice_km2` and `south_error` are new. With no southern chart, or none for a week, the map shows no snow south of the equator and says so; the north is unaffected.

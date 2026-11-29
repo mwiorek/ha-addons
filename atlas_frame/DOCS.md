@@ -329,6 +329,11 @@ another way that have no cell (W1ZW, say) are kept when the card saves.
 - **Home readings** (`atlas_frame_home_readings`): your own sensors, set in the add-on options under
   `home_sensors`, each converted from its own unit. Drawn at home (Home Assistant's location) on maps
   that show it, with the same values as the legend.
+- **Language** (`language`: `en` or `sv`): the words the add-on draws itself, the legend (Observationer i
+  Stockholm, Frisk bris från S.V.), the home reading and the live keys' dates, in Swedish with `sv`.
+  The maps' own lettering is part of each picture: with `sv` the add-on shows a map's Swedish files
+  (`<id>_sv_4k.png`, `<id>N_sv_4k.png`, `places/<id>_sv.json`) wherever a source has them, and the
+  English ones for any map not yet drawn in Swedish.
 - **Adding a data type:** a source in `app/artmode/sources.py` that returns readings, and a layer
   in `app/artmode/layers.py` that draws them, then a switch here.
 

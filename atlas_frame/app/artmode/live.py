@@ -35,6 +35,8 @@ import urllib.error
 import urllib.request
 
 import numpy as np
+
+from . import lang
 from PIL import Image, ImageDraw, ImageFont
 
 DATA = os.environ.get("ATLAS_DATA", "/data")
@@ -311,14 +313,15 @@ def _snow_cover(north, south, grid, size):
 
 def _snow_stamp(info, label="IMS"):
     if info["source"] == "live":
-        return f"{label} chart of " + time.strftime("%d %b %Y", time.gmtime(info["valid"])).lstrip("0")
+        return lang.t("{src} chart of {d}", src=label, d=lang.utc_date(info["valid"]))
     if info.get("valid"):
-        return f"No {label} chart since " + time.strftime("%d %b", time.gmtime(info["valid"])).lstrip("0") + ": no snow shown"
-    return f"No {label} chart yet: no snow shown"
+        return lang.t("No {src} chart since {d}: no snow shown", src=label, d=lang.utc_date(info["valid"], with_year=False))
+    return lang.t("No {src} chart yet: no snow shown", src=label)
 
 
 def _mkm2(v):
-    return f"{v / 1e6:.1f} million km²"
+    n = f"{v / 1e6:.1f}"
+    return f"{n.replace('.', ',') if lang.LANG == 'sv' else n} {lang.t('million km²')}"
 
 
 def draw_snow_legend(img, g, figures, stamp, fonts_dir):
@@ -374,7 +377,7 @@ def snow_pictures(map_id, grid, load, now=None):
                     a_snow, a_ice, a_land = chart.areas()
                     areas.update(snow_km2=round(a_snow), ice_km2=round(a_ice),
                                  snow_share=round(a_snow / max(a_land, 1), 3))
-                    figures = {"snow": [_mkm2(a_snow), f"{100 * a_snow / max(a_land, 1):.0f} % of the northern land"],
+                    figures = {"snow": [_mkm2(a_snow), lang.t("{p} % of the northern land", p=f"{100 * a_snow / max(a_land, 1):.0f}")],
                                "ice": [_mkm2(a_ice)]}
             x1, x2 = m["x"][theme]
             img = rebuild_combined(c11, load(f"{stem}_k_4k"), load(f"{map_id}_landw_4k"), x1, x2, *cover)
@@ -540,8 +543,8 @@ def draw_legend(img, g, places, stamp, fonts_dir):
 
 def _stamp(info, m):
     if info["source"] == "live":
-        return "GFS, " + time.strftime("%d %b %H:%M UTC", time.gmtime(info["valid"])).lstrip("0")
-    return "No live data: the 1970 to 2000 average"
+        return lang.t("GFS, {d}", d=lang.utc_date(info["valid"], with_year=False, with_time=True))
+    return lang.t("No live data: the 1970 to 2000 average")
 
 
 def pictures(map_id, grid, load, now=None):
