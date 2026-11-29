@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- **Swedish.** New option `language` (`en` or `sv`). With `sv` the built-in Worlds are shown in Swedish: The World and its population, temperature, temperature now, economic output and GDP per person maps, day and night, with Swedish names for countries, cities, seas, mountains, rivers, undersea features and currents (Ryssland, Nordatlanten, Golfströmmen), and Swedish title plate, scale bar, tables and keys (Karta över Världen, Klockan runt jorden, Befolkningstäthet).
+- The add-on's own lettering follows the option too: the weather legend (*Observationer i Stockholm*, *Söndag den 21 juni, kl. 12·00*, *Frisk bris från S.V.*, the barometer words and a N/O/S/V compass), the home reading and the live keys' dates.
+- A map with no Swedish files (a map pack built before this release) is shown in English, so nothing goes missing when you switch. Swedish files sit beside the English ones as `<id>_sv_4k.png`, `<id>N_sv_4k.png` and `places/<id>_sv.json`, in a pack, my maps or the maps folder alike.
+
 ## 0.5.16
 - Every regional map can now have a snow map: **R1S to R16S** (e.g. `R7S`, Scandinavia (snow and ice now)), the region's political map with the day's NOAA IMS snow and ice laid over it, as R1S does. None is built in: each joins the rotation once its files are installed and is skipped until then, like any other map. They keep their map's own panels and insets and carry no snow key; the chart's date and the day's snow and ice areas stay on `sensor.atlas_frame` (`live`). One chart still serves every snow map. South of the equator there is no snow to show (the chart covers the Northern Hemisphere only).
 - In the rotation: the ids `R1S` … `R16S`, the word `snow` (now W1S and every region's snow map), or the letter **S** in any region's matrix row (`R7:BS`). The maps card's *Snow* column has a cell for every region, and `maps_catalog` lists them all.

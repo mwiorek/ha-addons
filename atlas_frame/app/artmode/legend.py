@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from . import lang
 from .layers import FONTS
 
 SS = 2                                    # drawn at twice the size, then scaled down: clean lines
@@ -96,8 +97,9 @@ class Legend:
         # the heading
         local = self.when.astimezone(ZoneInfo(self.tz))
         mid = W / 2
-        d.text((mid, 44 * s), f"Observations at {self.place}", font=_f(CAPS, 30), fill=c["ink"], anchor="mm")
-        d.text((mid, 76 * s), f"{local:%A}, the {_ordinal(local.day)} of {local:%B}, at {local:%H}·{local:%M}",
+        d.text((mid, 44 * s), lang.t("Observations at {place}", place=self.place), font=_f(CAPS, 30), fill=c["ink"],
+               anchor="mm")
+        d.text((mid, 76 * s), lang.heading_date(local),
                font=_f(ITALIC, 19), fill=c["ink"], anchor="mm")
         y_rule = 96 * s
         d.line([(60 * s, y_rule), (mid - 10 * s, y_rule)], fill=c["ink"], width=s)
@@ -117,27 +119,29 @@ class Legend:
             big, small = _f(ROMAN, 66), _f(ROMAN, 40)
             tw, dw = d.textlength(txt, font=big), d.textlength("°", font=small)
             x0 = mid - (tw + dw) / 2
-            d.text((mid, inst_y - 46 * s), "the Air", font=_f(ITALIC, 22), fill=c["ink"], anchor="mm")
+            d.text((mid, inst_y - 46 * s), lang.t("the Air"), font=_f(ITALIC, 22), fill=c["ink"], anchor="mm")
             d.text((x0, inst_y + 6 * s), txt, font=big, fill=c["ink"], anchor="lm")
             top = d.textbbox((x0, inst_y + 6 * s), txt, font=big, anchor="lm")[1]   # old-style figures sit low
             dtop = d.textbbox((0, 0), "°", font=small, anchor="lt")[1]
             d.text((x0 + tw + 2 * s, top - dtop), "°", font=small, fill=c["ink"], anchor="lt")
-            d.text((mid, inst_y + 54 * s), "Celsius", font=_f(ITALIC, 18), fill=c["faint"], anchor="mm")
+            d.text((mid, inst_y + 54 * s), lang.t("Celsius"), font=_f(ITALIC, 18), fill=c["faint"], anchor="mm")
             if self.r.get("feels_like") is not None:
                 fl = f"{self.r['feels_like']:.1f}".replace(".", "\u00b7").replace("-", "\u2013")
-                d.text((mid, inst_y + 84 * s), f"feels like {fl}\u00b0", font=_f(ITALIC, 21), fill=c["ink"], anchor="mm")
+                d.text((mid, inst_y + 84 * s), lang.t("feels like {t}°", t=fl), font=_f(ITALIC, 21), fill=c["ink"], anchor="mm")
 
         # the readings in words, under each instrument
         cap_y = inst_y + R + 38 * s
         if self.r.get("pressure") is not None:
             p = self.r["pressure"]
             tw = trend_word(self.r.get("pressure_change_3h"))
+            tw = lang.t(tw) if tw else tw
             d.text((left, cap_y), f"{p:.0f} hPa" + (f", {tw}" if tw else ""), font=_f(ITALIC, 20),
                    fill=c["ink"], anchor="mm")
         if self.r.get("wind_speed") is not None:
             force, name = beaufort(self.r["wind_speed"])
+            name = lang.t(name)
             line = name if force == 0 or self.r.get("wind_from") is None \
-                else f"{name} from the {point(self.r['wind_from'])}"
+                else lang.t("{name} from the {point}", name=name, point=lang.point(point(self.r["wind_from"])))
             d.text((right, cap_y), line, font=_f(ITALIC, 20), fill=c["ink"], anchor="mm")
             speed = f"{self.r['wind_speed']:.1f}".replace(".", "\u00b7")
             d.text((right, cap_y + 26 * s), f"{speed} m/s", font=_f(ROMAN, 20), fill=c["ink"], anchor="mm")
@@ -165,7 +169,7 @@ class Legend:
         now = baro_word(p) if p is not None else None
         for v, word in BARO_WORDS:
             x, y = at(ang(v), R - 42 * s)
-            d.text((x, y), word, font=_f(ITALIC, 15), anchor="mm",
+            d.text((x, y), lang.t(word), font=_f(ITALIC, 15), anchor="mm",
                    fill=c["accent"] if word == now else c["ink"])
         if p is None:
             return
@@ -206,7 +210,7 @@ class Legend:
         for bearing, letter in ((0, "N"), (90, "E"), (180, "S"), (270, "W")):
             b = math.radians(bearing)
             r = R + 13 * s
-            d.text((cx + math.sin(b) * r, cy - math.cos(b) * r), letter, font=f, fill=c["ink"], anchor="mm")
+            d.text((cx + math.sin(b) * r, cy - math.cos(b) * r), lang.point(letter), font=f, fill=c["ink"], anchor="mm")
 
         speed, frm = self.r.get("wind_speed"), self.r.get("wind_from")
         if speed is None or frm is None:

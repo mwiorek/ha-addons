@@ -17,7 +17,7 @@ import time
 import traceback
 from datetime import datetime, timezone
 
-from . import clockmap, files, layers, legend, outputs, packs, places, render, sources
+from . import clockmap, files, lang, layers, legend, outputs, packs, places, render, sources
 
 DATA = os.environ.get("ATLAS_DATA", "/data")
 TICK = 5                    # seconds between looks at the controls
@@ -514,6 +514,9 @@ def main():
     if not use_tv and not files_out:
         raise SystemExit("nowhere to show the maps: set tv_host (the Frame's IP address) with "
                          "preview_only off, or add a path to output_files")
+    lang.use(opt.get("language") or "en")
+    if lang.LANG != "en":
+        log(f"language {lang.LANG}: maps drawn in it are used where they exist, English elsewhere")
     files.TEMPLATES_ONLY = opt.get("maps_source") == "templates"
     folder = (opt.get("maps_folder") or "").strip()
     if files.TEMPLATES_ONLY:

@@ -16,7 +16,7 @@ import os
 import numpy as np
 from PIL import ImageDraw, ImageFont
 
-from . import ephem
+from . import ephem, lang
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.environ.get("ATLAS_FONTS", os.path.join(os.path.dirname(HERE), "assets", "fonts"))
@@ -150,7 +150,7 @@ class Home:
         if "wind_speed" in r:
             lines.append(f"{r['wind_speed']:.0f} m/s")
         tx, ty = x + 24, y - 22
-        draw.text((tx, ty), "Home", font=self.small, fill=ink, stroke_width=3, stroke_fill=halo)
+        draw.text((tx, ty), lang.t("Home"), font=self.small, fill=ink, stroke_width=3, stroke_fill=halo)
         draw.text((tx, ty + 34), "  ".join(lines), font=self.font, fill=ink, stroke_width=3, stroke_fill=halo)
         if r.get("wind_speed") is not None and r.get("wind_from") is not None:
             tw = draw.textlength("  ".join(lines), font=self.font)
