@@ -1,8 +1,9 @@
 """The live maps, made on the Home Assistant machine with numpy and Pillow only: the temperature maps, such as The
 World (temperature now), W1L, a temperature sheet coloured by the current temperature; and the snow maps, The World
 (snow and ice now), W1S, and Europe (snow and ice now), R1S, the political sheet with the day's snow and ice laid
-over it from NOAA's IMS chart (artmode/snow.py; one chart a day, about 450 KB, looked for every three hours, shared
-by every snow map; no chart, or none for a week: no snow). The snow maps carry no key: the chart's date and the day's
+over it from NOAA's IMS chart north of the equator (artmode/snow.py; one chart a day, about 450 KB) and NOAA's
+GMASI chart south of it (artmode/gmasi.py; about 6 MB, only for a map that reaches the south); each looked for
+every three hours and shared by every snow map; no chart, or none for a week: no snow in that hemisphere). The snow maps carry no key: the chart's date and the day's
 areas are on the sensor (status). See snow_pictures.
 
 A map is live when its <id>.live.json is found beside its pictures (the maps folder, my maps or the built-in maps,
@@ -174,9 +175,12 @@ def field(map_id, now=None):
             {"source": "climate", "valid": None, "note": st["error"] or "no live data yet"})
 
 
-# --- snow (W1S, R1S ... R16S): one NOAA IMS chart a day, shared by every snow map ---------------------------------------------
-SNOW_BACK_DAYS = 4                 # the newest chart is looked for this many days back (it lands about 14 UTC)
-SNOW_CHART = {}                    # "cls", "day": the chart held in memory (6144 x 6144 bytes, 38 MB)
+# --- snow (W1S, R1S ... R16S): one chart a day per hemisphere, shared by every snow map --------------------------------------
+# North: NOAA IMS (snow.py, about 450 KB, lands about 14 UTC). South: NOAA GMASI (gmasi.py, about 6 MB, lands about
+# 02:30 UTC), fetched only for a map that reaches south of the equator. Each is kept in ATLAS_DATA/live/<source>.npz.
+SNOW_BACK_DAYS = 4                 # the newest chart is looked for this many days back
+SNOW_CHART = {}                    # source -> {"day", "cls", ...}: the charts held in memory (IMS 38 MB, GMASI 20 MB)
+SNOW_SOURCES = ("ims", "gmasi")
 
 
 def _day0(t):
@@ -184,7 +188,7 @@ def _day0(t):
 
 
 def fetch_snow(now, have=None):
-    """(classes, day start s) of the newest IMS chart newer than `have` (day start s), or None when there is none."""
+    """({"cls": classes}, day start s) of the newest IMS chart newer than `have` (day start s), or None."""
     from . import snow
     for back in range(SNOW_BACK_DAYS + 1):
         day = _day0(now) - back * 86400
@@ -196,18 +200,44 @@ def fetch_snow(now, have=None):
             if e.code == 404:                        # not out yet: the day before
                 continue
             raise
-        return snow.parse(raw), day
+        return {"cls": snow.parse(raw)}, day
     return None
 
 
-def snow_field(map_id, now=None):
-    """(chart classes or None, info) to lay the snow by: the newest chart, looked for once it is refresh_s since the
-    last look; None when there is none, or the newest is older than stale_s (no snow drawn, the key says so)."""
+def fetch_gmasi(now, have=None):
+    """({"cls", "snow_km2", "ice_km2"}, day start s) of the newest GMASI chart newer than `have`, or None. The year's
+    listing is read (and last year's in the first days of January)."""
+    from . import gmasi
+    years = {time.gmtime(now).tm_year, time.gmtime(now - SNOW_BACK_DAYS * 86400).tm_year}
+    best = None
+    for y in sorted(years, reverse=True):
+        try:
+            got = gmasi.newest(_get(gmasi.listing_url(y)))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:                        # a new year's directory not made yet
+                continue
+            raise
+        if got and (best is None or got[0] > best[0]):
+            best = (got[0], gmasi.listing_url(y) + got[1])
+    if best is None or (have is not None and best[0] <= have):
+        return None
+    return gmasi.parse(_get(best[1])), best[0]
+
+
+FETCHERS = {"ims": (fetch_snow, "IMS"), "gmasi": (fetch_gmasi, "GMASI")}
+
+
+def snow_field(map_id, now=None, src="ims"):
+    """(chart {"cls", ...} or None, info) of source `src` to lay the snow by: the newest chart, looked for once it is
+    refresh_s since the last look; None when there is none, or the newest is older than stale_s (no snow drawn)."""
     now = time.time() if now is None else now
     m = meta(map_id)
-    key = SOURCE_OF[map_id] = source_key(m)
+    key = src
+    if src == "ims":
+        key = SOURCE_OF[map_id] = source_key(m)
     st = STATE.setdefault(key, {"tried": 0.0, "error": None, "fetched": 0.0, "valid": None})
     path = _store_path(key)
+    fetcher, label = FETCHERS[src]
     if st["valid"] is None and os.path.exists(path):         # after a restart: the chart fetched before
         try:
             with np.load(path) as z:
@@ -218,52 +248,73 @@ def snow_field(map_id, now=None):
     if due:
         st["tried"] = now
         try:
-            got = fetch_snow(now, st["valid"])
+            got = fetcher(now, st["valid"])
             st.update(fetched=now, error=None)
             if got is not None:
-                cls, day = got
+                chart, day = got
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                np.savez_compressed(path, cls=cls, valid=day, fetched=now)
-                SNOW_CHART.update(cls=cls, day=day)
+                np.savez_compressed(path, valid=day, fetched=now, **chart)
+                SNOW_CHART[src] = dict(chart, day=day)
                 st["valid"] = day
-                print(f"live {map_id}: IMS snow chart of {time.strftime('%Y-%m-%d', time.gmtime(day))}", flush=True)
+                print(f"live {map_id}: {label} snow chart of {time.strftime('%Y-%m-%d', time.gmtime(day))}", flush=True)
         except Exception as e:
             st["error"] = f"{e.__class__.__name__}: {e}"[:200]
-            print(f"live {map_id}: snow chart fetch failed, {st['error']}", flush=True)
+            print(f"live {map_id}: {label} snow chart fetch failed, {st['error']}", flush=True)
+    held = SNOW_CHART.get(src) or {}
     if st["valid"] is not None and now - st["valid"] <= m["stale_s"]:
-        if SNOW_CHART.get("day") != st["valid"] and os.path.exists(path):
+        if held.get("day") != st["valid"] and os.path.exists(path):
             with np.load(path) as z:
-                SNOW_CHART.update(cls=z["cls"], day=float(z["valid"]))
-        if SNOW_CHART.get("day") == st["valid"]:
-            return SNOW_CHART["cls"], {"source": "live", "valid": st["valid"], "note": st["error"]}
+                held = SNOW_CHART[src] = {k: z[k] for k in z.files if k not in ("valid", "fetched")}
+                held["day"] = float(z["valid"])
+        if held.get("day") == st["valid"]:
+            return held, {"source": "live", "valid": st["valid"], "note": st["error"]}
     return None, {"source": "none", "valid": st["valid"], "note": st["error"] or "no snow chart yet"}
 
 
-def _snow_cover(cls, grid, size):
-    """(snow, ice), each (H, W, 1) float32 0..1 at picture size `size` (W, H): the chart read at the map's grid,
-    its cell positions put on a half-size raster first (smooth: the projection), then the cover read there and
-    scaled up. South of the equator nothing (the chart is the Northern Hemisphere's)."""
-    from . import snow
+def _lonlat(grid):
     v = grid.v
-    lat = np.degrees(np.arcsin(np.clip(v[2], -1, 1)))
-    lon = np.degrees(np.arctan2(v[1], v[0]))
-    north = np.clip((lat + 1.0) / 2.0, 0, 1).astype(np.float32)      # fades out over the equator's two degrees
-    c, r = snow.colrow(lon, np.maximum(lat, 0.0))
+    return np.degrees(np.arctan2(v[1], v[0])), np.degrees(np.arcsin(np.clip(v[2], -1, 1)))
+
+
+def reaches_south(grid):
+    """Whether a map shows anything south of the equator (its southern chart is fetched only then)."""
+    return bool(np.degrees(np.arcsin(np.clip(grid.v[2].min(), -1, 1))) < 1.0)
+
+
+def _snow_cover(north, south, grid, size):
+    """(snow, ice, IMS chart or None), the first two (H, W, 1) float32 0..1 at picture size `size` (W, H): each
+    hemisphere's chart (classes, or None) read at the map's grid, the cell positions put on a half-size raster first
+    (smooth: the projection), then the cover read there and scaled up. The two meet at the equator, each fading out
+    over its two degrees."""
+    from . import gmasi, snow
+    lon, lat = _lonlat(grid)
     half = (max(1, size[0] // 2), max(1, size[1] // 2))
     up = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize(half, Image.BILINEAR))
-    chart = snow.Chart(cls)
-    sn, ic = chart.cover_at(up(c).astype(np.float64), up(r).astype(np.float64))
-    k = up(north)
-    full = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a * k, np.float32), "F").resize(size, Image.BILINEAR))[..., None]
-    return full(sn), full(ic), chart
+    wn = up(np.clip((lat + 1.0) / 2.0, 0, 1))
+    sn = np.zeros((half[1], half[0]), np.float32)
+    ic = np.zeros_like(sn)
+    chart_n = None
+    for cls, colrow, w, clamp in ((north, snow.colrow, wn, lambda a: np.maximum(a, 0.0)),
+                                  (south, gmasi.colrow, 1 - wn, lambda a: np.minimum(a, 0.0))):
+        if cls is None:
+            continue
+        c, r = colrow(lon, clamp(lat))
+        chart = snow.Chart(cls)
+        s_, i_ = chart.cover_at(up(c).astype(np.float64), up(r).astype(np.float64))
+        sn += s_ * w
+        ic += i_ * w
+        if cls is north:
+            chart_n = chart
+    full = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize(size, Image.BILINEAR))[..., None]
+    return full(sn), full(ic), chart_n
 
 
-def _snow_stamp(info):
+def _snow_stamp(info, label="IMS"):
     if info["source"] == "live":
-        return "IMS chart of " + time.strftime("%d %b %Y", time.gmtime(info["valid"])).lstrip("0")
+        return f"{label} chart of " + time.strftime("%d %b %Y", time.gmtime(info["valid"])).lstrip("0")
     if info.get("valid"):
-        return "No chart since " + time.strftime("%d %b", time.gmtime(info["valid"])).lstrip("0") + ": no snow shown"
-    return "No snow chart yet: no snow shown"
+        return f"No {label} chart since " + time.strftime("%d %b", time.gmtime(info["valid"])).lstrip("0") + ": no snow shown"
+    return f"No {label} chart yet: no snow shown"
 
 
 def _mkm2(v):
@@ -289,39 +340,50 @@ def draw_snow_legend(img, g, figures, stamp, fonts_dir):
 
 
 def snow_pictures(map_id, grid, load, now=None):
-    """(day, night) of a snow map: the political sheet with the chart's snow and ice laid over it (live_build.py's
-    combined calibration: X is the cover, 0..1)."""
+    """(day, night) of a snow map: the political sheet with the charts' snow and ice laid over it (live_build.py's
+    combined calibration: X is the cover, 0..1). North of the equator IMS; south of it GMASI, for a map that reaches
+    there. A hemisphere with no chart shows no snow; the stamp says which."""
     from .layers import FONTS
-    cls, info = snow_field(map_id, now)
-    key = (info["source"], info["valid"])
+    north, info = snow_field(map_id, now)
+    south, info_s = (snow_field(map_id, now, "gmasi") if reaches_south(grid)
+                     else (None, None))
+    key = (info["source"], info["valid"]) + ((info_s["source"], info_s["valid"]) if info_s else ())
     hit = CACHE.get(map_id)
     if hit and hit["key"] == key:
         return hit["pics"]
     m = meta(map_id)
     t0 = time.time()
-    stamp = _snow_stamp(info)
+    stamp = _snow_stamp(info) if info_s is None else _snow_stamp(info) + " · " + _snow_stamp(info_s, "GMASI")
     pics, cover, figures, areas = [], None, {}, {}
+    if info_s is not None:
+        areas["south"] = info_s["source"]
+        if south is not None:
+            areas.update(south_snow_km2=round(float(south["snow_km2"])), south_ice_km2=round(float(south["ice_km2"])))
+    any_chart = north is not None or south is not None
     for theme, stem in (("day", map_id), ("night", map_id + "N")):
         c11 = load(f"{stem}_4k")
         size = (c11.shape[1], c11.shape[0])
-        if cls is None:
+        if not any_chart:
             img = np.ascontiguousarray(c11[..., :3])
         else:
             if cover is None:
-                sn, ic, chart = _snow_cover(cls, grid, size)
+                sn, ic, chart = _snow_cover(north["cls"] if north is not None else None,
+                                            south["cls"] if south is not None else None, grid, size)
                 cover = (sn, ic)
-                a_snow, a_ice, a_land = chart.areas()
-                areas = {"snow_km2": round(a_snow), "ice_km2": round(a_ice),
-                         "snow_share": round(a_snow / max(a_land, 1), 3)}
-                figures = {"snow": [_mkm2(a_snow), f"{100 * a_snow / max(a_land, 1):.0f} % of the northern land"],
-                           "ice": [_mkm2(a_ice)]}
+                if chart is not None:
+                    a_snow, a_ice, a_land = chart.areas()
+                    areas.update(snow_km2=round(a_snow), ice_km2=round(a_ice),
+                                 snow_share=round(a_snow / max(a_land, 1), 3))
+                    figures = {"snow": [_mkm2(a_snow), f"{100 * a_snow / max(a_land, 1):.0f} % of the northern land"],
+                               "ice": [_mkm2(a_ice)]}
             x1, x2 = m["x"][theme]
             img = rebuild_combined(c11, load(f"{stem}_k_4k"), load(f"{map_id}_landw_4k"), x1, x2, *cover)
         g = (m.get("legend") or {}).get(theme)       # a key only in sheets built before 0.5.15 (user 2026-11-26: none)
         pics.append(draw_snow_legend(img, g, figures, stamp, FONTS) if g else img)
     CACHE[map_id] = {"key": key, "pics": tuple(pics),
                      "info": dict(info, stamp=stamp, seconds=round(time.time() - t0, 2), **areas)}
-    print(f"live {map_id}: pictures rebuilt ({info['source']}) in {time.time() - t0:.1f}s", flush=True)
+    print(f"live {map_id}: pictures rebuilt ({info['source']}"
+          f"{', south ' + info_s['source'] if info_s else ''}) in {time.time() - t0:.1f}s", flush=True)
     return CACHE[map_id]["pics"]
 
 
@@ -527,4 +589,8 @@ def status(map_id):
     out = {"source": info.get("source"), "stamp": info.get("stamp"),
            "fetched": st.get("fetched") or None, "error": st.get("error")}
     out.update({k: info[k] for k in ("snow_km2", "ice_km2", "snow_share") if k in info})   # a snow map: the day's areas
+    if "south" in info:                              # ... and one that reaches south of the equator: GMASI's
+        gs = STATE.get("gmasi", {})
+        out.update({k: info[k] for k in ("south", "south_snow_km2", "south_ice_km2") if k in info})
+        out["south_error"] = gs.get("error")
     return out

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.17
+- The snow maps now show the **Southern Hemisphere** too: the Andes and Patagonia, New Zealand's Southern Alps, the Australian Alps, the Drakensberg, Antarctica and its sea ice. South of the equator the snow and ice come from NOAA's daily global GMASI chart (NESDIS STAR, 2 km, read at 4 km, about 6 MB a day, out about 02:30 UTC); the north keeps the IMS chart, which NOAA's analysts check. The two meet at the equator. Only a map that reaches south of the equator fetches it (W1S, and regions such as South America or Oceania); Europe and the other northern regions never do. One chart serves every snow map.
+- `sensor.atlas_frame` (`live`) on such a map: `stamp` gives both charts' dates, and `south`, `south_snow_km2` (snow outside Antarctica), `south_ice_km2` and `south_error` are new. With no southern chart, or none for a week, the map shows no snow south of the equator and says so; the north is unaffected.
+- The image adds h5py (the GMASI chart is NetCDF-4). Credited in NOTICE: NOAA NESDIS STAR, GMASI, public domain.
+
 ## 0.5.16
 - Every regional map can now have a snow map: **R1S to R16S** (e.g. `R7S`, Scandinavia (snow and ice now)), the region's political map with the day's NOAA IMS snow and ice laid over it, as R1S does. None is built in: each joins the rotation once its files are installed and is skipped until then, like any other map. They keep their map's own panels and insets and carry no snow key; the chart's date and the day's snow and ice areas stay on `sensor.atlas_frame` (`live`). One chart still serves every snow map. South of the equator there is no snow to show (the chart covers the Northern Hemisphere only).
 - In the rotation: the ids `R1S` … `R16S`, the word `snow` (now W1S and every region's snow map), or the letter **S** in any region's matrix row (`R7:BS`). The maps card's *Snow* column has a cell for every region, and `maps_catalog` lists them all.

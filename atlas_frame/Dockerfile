@@ -12,7 +12,7 @@ LABEL io.hass.type="addon" \
 ENV PYTHONUNBUFFERED=1 \
     ATLAS_MAPS=/app/maps ATLAS_GRIDS=/app/grids ATLAS_PLACES=/app/places ATLAS_FONTS=/app/fonts \
     ATLAS_MOON=/app/moon.png ATLAS_OWN=/config/maps
-RUN pip install --no-cache-dir numpy==2.1.3 Pillow==11.0.0 "samsungframetv>=4.0,<5"
+RUN pip install --no-cache-dir numpy==2.1.3 Pillow==11.0.0 h5py==3.12.1 "samsungframetv>=4.0,<5"
 COPY app/ /app/
 WORKDIR /app
 CMD ["python", "-m", "artmode.service"]

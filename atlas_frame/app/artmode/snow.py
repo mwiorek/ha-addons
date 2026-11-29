@@ -67,13 +67,15 @@ def colrow(lon, lat):
     return (x + HALF) / CELL - 0.5, (HALF - y) / CELL - 0.5
 
 
-def _corners(n, c, r):
-    """Bilinear corners and weights for fractional (c, r) on an n x n grid: (ok, r0, c0, [w00, w01, w10, w11])."""
-    ok = (c >= 0) & (r >= 0) & (c <= n - 1) & (r <= n - 1)
+def _corners(shape, c, r):
+    """Bilinear corners and weights for fractional (c, r) on a grid of `shape` (rows, cols):
+    (ok, r0, c0, [w00, w01, w10, w11])."""
+    ny, nx = shape
+    ok = (c >= 0) & (r >= 0) & (c <= nx - 1) & (r <= ny - 1)
     c = np.where(ok, c, 0)
     r = np.where(ok, r, 0)
-    c0 = np.minimum(np.floor(c).astype(np.int32), n - 2)
-    r0 = np.minimum(np.floor(r).astype(np.int32), n - 2)
+    c0 = np.minimum(np.floor(c).astype(np.int32), nx - 2)
+    r0 = np.minimum(np.floor(r).astype(np.int32), ny - 2)
     tc, tr = (c - c0).astype(np.float32), (r - r0).astype(np.float32)
     return ok, r0, c0, ((1 - tc) * (1 - tr), tc * (1 - tr), (1 - tc) * tr, tc * tr)
 
@@ -83,20 +85,22 @@ PARTS = {"snow": (4,), "land": (2, 4), "ice": (3,), "water": (1, 3)}
 
 class Chart:
     """One day's chart, ready to be read at any lon/lat. Only the class grid is kept (38 MB) and a coarse share per
-    part (8 x 8 cells); a point's shares are read from the classes at its four corners."""
+    part (8 x 8 cells); a point's shares are read from the classes at its four corners. Any grid of the IMS classes
+    whose sides are a multiple of COARSE will do (gmasi.py's southern chart is one)."""
 
     def __init__(self, cls):
         self.cls = cls
         k = COARSE
+        ny, nx = cls.shape
         self.coarse = {}
         for name, ks in PARTS.items():
             m = np.isin(cls, ks)
-            self.coarse[name] = m.reshape(N // k, k, N // k, k).mean((1, 3), dtype=np.float32)
+            self.coarse[name] = m.reshape(ny // k, k, nx // k, k).mean((1, 3), dtype=np.float32)
             del m
 
     def _read(self, c, r):
         """{part: bilinear share} at fractional cells, from the fine classes and from the coarse grid."""
-        ok, r0, c0, w = _corners(N, c, r)
+        ok, r0, c0, w = _corners(self.cls.shape, c, r)
         fine = {n: np.zeros(c.shape, np.float32) for n in PARTS}
         for (dr, dc), wt in zip(((0, 0), (0, 1), (1, 0), (1, 1)), w):
             k = self.cls[r0 + dr, c0 + dc]
@@ -104,7 +108,7 @@ class Chart:
                 fine[n] += wt * np.isin(k, ks)
         kk = COARSE
         cc, rr = (c + 0.5) / kk - 0.5, (r + 0.5) / kk - 0.5
-        okc, r0c, c0c, wc = _corners(N // kk, cc, rr)
+        okc, r0c, c0c, wc = _corners(self.coarse["snow"].shape, cc, rr)
         coarse = {}
         for n in PARTS:
             g = self.coarse[n]
@@ -124,7 +128,7 @@ class Chart:
         return self.cover_at(*colrow(lon, lat))
 
     def cover_at(self, c, r):
-        """(snow, ice) at fractional chart cells (colrow's output)."""
+        """(snow, ice) at fractional chart cells (colrow's output, or gmasi.colrow's for the southern chart)."""
         c, r = np.asarray(c, np.float64), np.asarray(r, np.float64)
         fine, coarse = self._read(c, r)
         return self._share(fine, coarse, "snow", "land"), self._share(fine, coarse, "ice", "water")
