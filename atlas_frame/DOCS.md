@@ -80,13 +80,16 @@ and the model time. If the server cannot be reached the last data is kept; after
 data the map shows the 1970 to 2000 average instead, and its legend says so.
 **The World (snow and ice now)** (W1S, not built in) and the regions' snow maps, **R1S to R16S** (e.g. R1S
 Europe (snow and ice now), R7S Scandinavia (snow and ice now); none built in, each shown once its files are installed) are the political maps with the day's snow on the land and ice on the sea and lakes laid over them,
-from NOAA's daily snow and ice chart of the Northern Hemisphere (IMS, 4 km, about 450 KB a day from
-noaadata.apps.nsidc.org; U.S. National Ice Center, NSIDC G02156, doi:10.7265/N52R3PMC, free with credit). The add-on looks for a new chart every three hours (it comes out once a day,
-early afternoon UTC) and lays the snow once per chart; mountains show through the snow, and borders and
-names stay on top. South of the equator they show no snow (the chart covers the Northern Hemisphere only). They keep
+from two daily NOAA charts: north of the equator the Northern Hemisphere's IMS chart (4 km, about 450 KB a day from
+noaadata.apps.nsidc.org; U.S. National Ice Center, NSIDC G02156, doi:10.7265/N52R3PMC, free with credit; it comes out
+early afternoon UTC), south of it the global GMASI chart (NOAA NESDIS STAR, 2 km, read at 4 km, about 6 MB a day from
+www.star.nesdis.noaa.gov, public domain; it comes out about 02:30 UTC), fetched only for a map that reaches south of
+the equator. The two meet at the equator. The add-on looks for new charts every three hours and lays the snow once per
+chart; mountains show through the snow, and borders and names stay on top. IMS is checked by NOAA's analysts, GMASI is
+fully automated, so the north stays with IMS. They keep
 the political maps' own panels and insets (the World's most populous nations, Europe's flags by day and largest cities by
 night) and carry no snow key; the chart's date and the day's snow and ice areas are on
-`sensor.atlas_frame`. With no chart, or none for a week, the map shows no snow. Each data map carries its
+`sensor.atlas_frame`. With no chart for a hemisphere, or none for a week, the map shows no snow there. Each data map carries its
 own legend in the bottom-left box. **The World (land cover)** (W1U: forest, cropland, pasture, towns
 and desert, blended where they share the ground) is known to the add-on but not shipped with it: it
 joins the rotation once its files are installed beside the add-on. **The World (clock)** (W1Z: how far
@@ -251,8 +254,10 @@ are reported under `maps_missing`. A word or id the add-on does not know is name
 whether Art Mode is on, and the last error or note. After a push of W1L, `live` says where its
 colours came from (`live` or `climate`), the model time on its legend, when it last fetched, and the
 last fetch error; after W1S or a region's snow map (R1S to R16S), `live` is `live` or `none` (no snow shown), with the chart's date
-(`stamp`), the snow and ice areas (`snow_km2`, `ice_km2`) and the snow's share of the northern land
-(`snow_share`).
+(`stamp`: both charts' dates on a map that reaches the south), the snow and ice areas (`snow_km2`, `ice_km2`) and the
+snow's share of the northern land (`snow_share`); on a map that reaches south of the equator also `south` (`live` or
+`none`), the southern snow outside Antarctica and the southern sea ice (`south_snow_km2`, `south_ice_km2`, NOAA's own
+figures) and `south_error`.
 
 A dashboard card:
 ```yaml

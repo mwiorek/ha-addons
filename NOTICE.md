@@ -42,4 +42,6 @@ sea surface temperature of the NOAA GFS model (NCEP, public domain) every two ho
 ERDDAP server (pae-paha.pacioos.hawaii.edu, dataset `ncep_global`). For the snow maps (W1S, R1S to R16S, from a map pack) it reads
 the day's snow and ice chart: U.S. National Ice Center (2008), IMS Daily Northern Hemisphere Snow and Ice
 Analysis at 1 km, 4 km, and 24 km Resolutions (G02156, Version 1), National Snow and Ice Data Center,
-doi:10.7265/N52R3PMC (noaadata.apps.nsidc.org); free to use, with this credit.
+doi:10.7265/N52R3PMC (noaadata.apps.nsidc.org); free to use, with this credit. South of the equator it reads
+NOAA NESDIS STAR's daily Global Multisensor Automated Snow and Ice Mapping System chart (GMASI, 2 km, v1r1;
+www.star.nesdis.noaa.gov), a work of the U.S. Government, public domain.
