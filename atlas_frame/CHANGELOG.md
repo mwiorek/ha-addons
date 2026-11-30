@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.19
+- On every World (The World and its population, temperature, temperature now, economic output, GDP per person and snow maps) the **weather legend** now sits in the top-right corner over the population chart, scaled to the chart's height and covering it fully, instead of on the left under the title. A places file can give the legend a size (`legend_size`); the regional maps keep theirs.
+- **The World (snow and ice now)**, `W1S`: rebuilt from the label editor's newest placements, in English and Swedish (with `language: sv` it now shows in Swedish), with no name under the corner panels, and without the row of signal flags along the top. Needs a new snow pack.
+
 ## 0.5.18
 - **Swedish.** New option `language` (`en` or `sv`). With `sv` the built-in Worlds are shown in Swedish: The World and its population, temperature, temperature now, economic output and GDP per person maps, day and night, with Swedish names for countries, cities, seas, mountains, rivers, undersea features and currents (Ryssland, Nordatlanten, Golfströmmen), and Swedish title plate, scale bar, tables and keys (Karta över Världen, Klockan runt jorden, Befolkningstäthet).
 - The add-on's own lettering follows the option too: the weather legend (*Observationer i Stockholm*, *Söndag den 21 juni, kl. 12·00*, *Frisk bris från S.V.*, the barometer words and a N/O/S/V compass), the home reading and the live keys' dates.

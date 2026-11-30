@@ -76,8 +76,10 @@ class Legend:
     """Draws the cartouche at (x, y), w x h in 4K px. reading: temperature (deg C), pressure (hPa),
     pressure_change_3h (hPa), wind_speed (m/s), wind_from (deg). night: dark panel and pale ink."""
 
-    def __init__(self, reading, place, when, tz="Europe/Stockholm", w=700, h=416):
+    def __init__(self, reading, place, when, tz="Europe/Stockholm", w=700, h=416, out=None):
         self.r, self.place, self.when, self.tz, self.w, self.h = reading, place, when, tz, w, h
+        self.out = tuple(out) if out else (w, h)      # the size it is shown at: drawn at w x h, then scaled
+        self.opaque = bool(out)                       # over a panel (the W1v population chart): hide it fully
 
     def image(self, night):
         c = NIGHT if night else DAY
@@ -87,7 +89,7 @@ class Legend:
         s = SS
 
         # the frame: a filled panel, a heavy outer rule and a fine inner one, small corner squares
-        d.rectangle([0, 0, W - 1, H - 1], fill=c["paper"])
+        d.rectangle([0, 0, W - 1, H - 1], fill=c["paper"][:3] + (255,) if self.opaque else c["paper"])
         d.rectangle([5 * s, 5 * s, W - 1 - 5 * s, H - 1 - 5 * s], outline=c["ink"], width=3 * s)
         d.rectangle([12 * s, 12 * s, W - 1 - 12 * s, H - 1 - 12 * s], outline=c["ink"], width=1 * s)
         for cx, cy in ((12, 12), (self.w - 13, 12), (12, self.h - 13), (self.w - 13, self.h - 13)):
@@ -146,7 +148,7 @@ class Legend:
             speed = f"{self.r['wind_speed']:.1f}".replace(".", "\u00b7")
             d.text((right, cap_y + 26 * s), f"{speed} m/s", font=_f(ROMAN, 20), fill=c["ink"], anchor="mm")
 
-        return im.resize((self.w, self.h), Image.LANCZOS)
+        return im.resize(self.out, Image.LANCZOS)
 
     def _barometer(self, d, c, cx, cy, R):
         """Dial with a 240 degree scale from 950 to 1050 hPa, the five words, a tapered needle."""
@@ -255,14 +257,16 @@ def _arrow(d, cx, cy, toward, force, R, ink, halo, s):
 
 class LegendLayer:
     """The legend as a map layer (artmode/layers.py): drawn at ctx.data["legend_at"] (the map's
-    free corner, from artmode/places.py) with ctx.data["legend"] = {"reading", "place", "tz"}."""
+    free corner, from artmode/places.py) with ctx.data["legend"] = {"reading", "place", "tz"}, scaled to
+    ctx.data["legend_size"] when the places file gives one (the W1v Worlds: over the population chart)."""
     name = "legend"
 
     def draw(self, pic, ctx):
         at, info = ctx.data.get("legend_at"), ctx.data.get("legend")
         if not at or not info:
             return
-        lg = Legend(info["reading"], info["place"], ctx.t, tz=info.get("tz") or "Europe/Stockholm")
+        lg = Legend(info["reading"], info["place"], ctx.t, tz=info.get("tz") or "Europe/Stockholm",
+                    out=ctx.data.get("legend_size"))
         place_on(pic, lg, int(at[0]), int(at[1]))
 
 
@@ -271,7 +275,8 @@ SIZE = (700, 416)                         # the legend's size in 4K px (Legend's
 
 def place_on(pic, legend, x, y):
     """Composite the legend onto the 4K picture at (x, y), dark or light by what is under it."""
-    under = np.asarray(pic.crop((x, y, x + legend.w, y + legend.h)).convert("L")).mean()
+    w, h = legend.out
+    under = np.asarray(pic.crop((x, y, x + w, y + h)).convert("L")).mean()
     panel = legend.image(night=under < 110)
     pic.paste(panel, (x, y), panel)
 

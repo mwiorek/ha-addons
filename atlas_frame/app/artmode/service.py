@@ -381,11 +381,14 @@ class Service:
                 notes.append(f"home readings left out: {e.__class__.__name__}")
         if c.legend:
             try:
-                spot = places.load(map_id).get("legend_at")
+                pl = places.load(map_id)
+                spot = pl.get("legend_at")
                 if spot is None:
                     notes.append("no free corner for the legend on this map")
                 else:
                     data["legend_at"] = spot
+                    if pl.get("legend_size"):
+                        data["legend_size"] = pl["legend_size"]
                     data["legend"] = {"reading": self.home_weather.reading(self.clock(), home=self.home_sensors()),
                                       "place": self.place, "tz": self.tz}
                     lay.append(legend.LegendLayer())

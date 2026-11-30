@@ -103,9 +103,22 @@ def build(view_id, out=None, locked=None, map_id=None, recipe_id=None, lang="en"
     path = os.path.join(out, f"{map_id or view_id}{'' if lang == 'en' else '_' + lang}.json")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump({"map": map_id or view_id, "places": places, "boxes": boxes, "ornaments": ornaments,
-                   "legend_at": legend_spot(boxes, ornaments)}, f, ensure_ascii=False, indent=1)
+                   **(over_growth(ornaments) or {"legend_at": legend_spot(boxes, ornaments)})}, f, ensure_ascii=False,
+                  indent=1)
     os.replace(path + ".tmp", path)
     return path, len(places)
+
+
+# The W1v Worlds (every World the add-on ships, W1S too): the legend covers the population chart in the top-right
+# corner (user 2026-11-30), scaled to the chart's height and right-aligned on it; at 564 px wide it stops left of
+# where the signal-flag row ends (x 3197), so it never cuts into the flags on the maps that keep them.
+GROWTH_BOX = [3328.0, 80.0, 432.0, 336.0]           # lod/ornament_rules.toml [tier.T0v.growth_panel]
+OVER_GROWTH = {"legend_at": [3196, 80], "legend_size": [564, 336]}
+
+
+def over_growth(ornaments):
+    """{"legend_at", "legend_size"} over the population chart when the map has one (a W1v sheet), else None."""
+    return dict(OVER_GROWTH) if any([float(v) for v in o] == GROWTH_BOX for o in ornaments) else None
 
 
 def legend_spot(boxes, ornaments, size=None, W=3840, H=2160, margin=80, gap=30):
