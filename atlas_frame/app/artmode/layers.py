@@ -21,7 +21,7 @@ from . import ephem, lang
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.environ.get("ATLAS_FONTS", os.path.join(os.path.dirname(HERE), "assets", "fonts"))
 PAPER = (236, 226, 200)          # halo on light ground
-NIGHT = (13, 18, 32)             # halo on dark ground
+NIGHT = (18, 23, 38)             # halo on dark ground (style_night.VELLUM, 2026-12-02)
 BROWN = (84, 60, 42)             # ink on light ground
 PALE = (226, 214, 186)           # ink on dark ground
 

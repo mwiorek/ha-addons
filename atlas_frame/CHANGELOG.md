@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.20
+- **December on The World**: from 1 to 23 December a little Swedish gråtomte hides somewhere new on every World map each day (a new place every day, the same all day on all of them, clear of the names and always on land); on Christmas Eve Santa waits at the North Pole with his sleigh. By night his lantern glows. Nothing changes outside 1-24 December or on the regional maps.
+- **Softer twilight** in follow-the-sun: the band between day and night is blended so it keeps its colour (no grey middle), with a faint dusk glow, and is a little wider (full day above +6 degrees of sun, full night below -10; was +4 and -6).
+
 ## 0.5.19
 - On every World (The World and its population, temperature, temperature now, economic output, GDP per person and snow maps) the **weather legend** now sits in the top-right corner over the population chart, scaled to the chart's height and covering it fully, instead of on the left under the title. A places file can give the legend a size (`legend_size`); the regional maps keep theirs.
 - **The World (snow and ice now)**, `W1S`: rebuilt from the label editor's newest placements, in English and Swedish (with `language: sv` it now shows in Swedish), with no name under the corner panels, and without the row of signal flags along the top. Needs a new snow pack.

@@ -19,7 +19,7 @@ from .layers import FONTS
 SS = 2                                    # drawn at twice the size, then scaled down: clean lines
 
 DAY = {"paper": (241, 233, 212, 247), "ink": (70, 50, 35), "faint": (150, 128, 100), "accent": (150, 48, 32)}
-NIGHT = {"paper": (13, 18, 32, 236), "ink": (226, 214, 186), "faint": (120, 112, 96), "accent": (222, 182, 112)}
+NIGHT = {"paper": (18, 23, 38, 236), "ink": (226, 214, 186), "faint": (120, 112, 96), "accent": (222, 182, 112)}
 
 # the old aneroid dial, in hPa where the words stand (28 to 31 inches of mercury)
 BARO_MIN, BARO_MAX = 950.0, 1050.0

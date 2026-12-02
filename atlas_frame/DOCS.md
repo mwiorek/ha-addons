@@ -337,6 +337,11 @@ another way that have no cell (W1ZW, say) are kept when the card saves.
 - **Adding a data type:** a source in `app/artmode/sources.py` that returns readings, and a layer
   in `app/artmode/layers.py` that draws them, then a switch here.
 
+- **December** (The World and every World map): from 1 to 23 December a little Swedish **gråtomte** (grey coat, red
+  cap, lantern) hides somewhere new on the map each day, a different place every day and the same place on every
+  World map all day long; he moves at midnight Swedish time. On Christmas Eve **Santa** waits at the North Pole
+  with his sleigh and reindeer, ready to go. From Christmas Day the map is as before. Regional maps are untouched.
+
 ## Troubleshooting
 - **A map you added does not show:** the maps folder is empty or one of the map's four files is
   missing. `sensor.atlas_frame` lists `maps_missing`. Add the missing files (see Maps); the map joins

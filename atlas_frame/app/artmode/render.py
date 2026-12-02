@@ -26,7 +26,7 @@ MAPS = os.environ.get("ATLAS_MAPS", os.path.join(os.path.dirname(HERE), "renders
 GRIDS = os.environ.get("ATLAS_GRIDS", os.path.join(HERE, "grids"))
 W, H = 3840, 2160
 HOME = (59.33, 18.07)                     # Stockholm, as daynight.HOME
-DAY_EL, NIGHT_EL = 4.0, -6.0              # full day above +4 deg of sun, full night below -6 (end of civil twilight): the mid-fade sits on the real sunrise/sunset (-0.83)
+DAY_EL, NIGHT_EL = 6.0, -10.0             # full day above +6 deg of sun, full night below -10 (into nautical twilight): mid-fade at -2 deg. Was +4/-6 until 2026-12-02 (user: the edge felt hard)
 LO, SPAN = math.sin(math.radians(NIGHT_EL)), math.sin(math.radians(DAY_EL)) - math.sin(math.radians(NIGHT_EL))
 MOON_R = 30                               # 4K px
 INK = np.array([239, 230, 207], np.float32)       # lit moon
@@ -114,14 +114,52 @@ class Grid:
         return (i + 0.5) * W / self.gw, (j + 0.5) * H / self.gh
 
 
+# Twilight (2026-12-02, user: the day/night edge felt hard). A straight RGB cross-fade from the warm day paper to
+# the blue night sea passes through olive grey; the band is now blended in OKLab, which keeps the colour and walks
+# the lightness evenly, with a faint amber-rose dusk wash at its middle (w ~0.45, sun ~ -1 deg) to tie the warm day
+# to the cool night. Pixels fully day or fully night are copied as before.
+TWILIGHT = np.array([214, 140, 104], np.float32)
+TINT, TINT_AT, TINT_W = 0.14, 0.45, 0.24
+_M1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566],
+                [0.0883024619, 0.2817188376, 0.6299787005]], np.float32)
+_M2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099],
+                [0.0259040371, 0.7827717662, -0.8086757660]], np.float32)
+_M2i, _M1i = np.linalg.inv(_M2).astype(np.float32), np.linalg.inv(_M1).astype(np.float32)
+
+
+def _oklab(rgb):
+    c = rgb / 255.0
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return np.cbrt(c @ _M1.T) @ _M2.T
+
+
+def _rgb(lab):
+    c = np.clip((lab @ _M2i.T) ** 3 @ _M1i.T, 0, 1)
+    c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)
+    return c * 255.0
+
+
+_TW = _oklab(TWILIGHT[None])[0]
+
+
 def _lit(day, night, w):
-    """night + (day - night) * w, with w upscaled from the grid to 4K, in strips."""
+    """day where w = 1, night where w = 0, and between them an OKLab blend with the dusk wash; w upscaled from the
+    grid to 4K, in strips."""
     wimg = Image.fromarray(w.astype(np.float32), "F").resize((W, H), Image.BICUBIC)
-    wbig = np.asarray(wimg)
+    wbig = np.clip(np.asarray(wimg), 0, 1)
     out = np.empty((H, W, 3), np.uint8)
     for y in range(0, H, CHUNK):
-        n = night[y:y + CHUNK].astype(np.float32)
-        out[y:y + CHUNK] = np.clip(n + (day[y:y + CHUNK] - n) * np.clip(wbig[y:y + CHUNK, :, None], 0, 1) + 0.5, 0, 255)
+        ws = wbig[y:y + CHUNK]
+        o = np.where((ws >= 0.5)[..., None], day[y:y + CHUNK], night[y:y + CHUNK])
+        band = (ws > 0.002) & (ws < 0.998)
+        if band.any():
+            t = ws[band][:, None]
+            lab = _oklab(night[y:y + CHUNK][band].astype(np.float32)) * (1 - t) + \
+                _oklab(day[y:y + CHUNK][band].astype(np.float32)) * t
+            k = TINT * np.exp(-((t - TINT_AT) / TINT_W) ** 2)
+            lab = lab + (_TW - lab) * k * np.array([0.35, 1, 1], np.float32)   # mostly hue: the lightness keeps its walk
+            o[band] = np.clip(_rgb(lab) + 0.5, 0, 255).astype(np.uint8)
+        out[y:y + CHUNK] = o
     return out
 
 
@@ -311,10 +349,11 @@ def render(map_id, t, mode="follow", quality=95, **kw):
     return encode(render_image(map_id, t, mode, **kw), "jpg", quality)
 
 
-def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon=True):
+def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon=True, tomte=True):
     """The picture (PIL image) of map_id at time t (aware datetime). home = (lat, lon) for the
     home-light mode; layers draw data on top (artmode/layers.py), each given a Context with `data`.
-    moon: False leaves the moon and its ground track off (input_boolean.atlas_frame_moon)."""
+    moon: False leaves the moon and its ground track off (input_boolean.atlas_frame_moon).
+    tomte: on The World (W1 maps), 1-24 December, the daily gråtomte and Santa on Christmas Eve (artmode/tomte.py)."""
     LAYER_ERRORS.clear()
     grid = Grid(map_id)
     s = ephem.sun_vec(t)
@@ -364,6 +403,13 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
     if moon_at and _moon_base() is None:     # no moon picture: the inked phase symbol
         _disc(img, moon_at[0], moon_at[1], k, moon_at[2], dayness(moon_at[0], moon_at[1]))
     pic = Image.fromarray(img)
+    if tomte and str(map_id).startswith("W1"):     # December on The World: the gråtomte, Santa on the 24th
+        from . import tomte as _tomte
+        try:
+            from . import places as _places
+            _tomte.draw(pic, map_id, t, grid, dayness, lambda: _places.load("W1"))
+        except Exception as e:          # a December treat never stops the map
+            LAYER_ERRORS.append(f"tomte left out: {e.__class__.__name__}: {e}")
     if moon_at and _moon_base() is not None:
         _paste_moon(pic, t, k, moon_at, dayness(moon_at[0], moon_at[1]))
     if layers:
