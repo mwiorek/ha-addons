@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.23
+- **Fix: the Worlds were skipped in 0.5.22.** The add-on took the five built-in Worlds (W1, W1P, W1T, W1G, W1C), now shipped as layers, for maps it does not carry, so they never showed and the TV kept the last World it had. They show again, with the new names and the snow layer.
+
 ## 0.5.22
 - **The built-in Worlds come as layers.** The World, its population, temperature, economic output and GDP-per-person versions now ship as a ground, one shared set of names and their own plates, with the old paper's folds, foxing, coffee rings and burn laid on each part so the stacked picture is the same aged sheet. A label fix for the World (`push_labels.py W1`) now reaches all five at the next push, with no new add-on.
 - **Snow on the World.** The World and The World (population) carry the snow layer: `W1P+S` in the rotation, or the snow switch, lays the day's snow and ice under the population. `W1S` is now The World with the snow layer on.

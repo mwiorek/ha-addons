@@ -326,7 +326,10 @@ class Service:
                 notes = "; ".join([n for n in [notes] + render.LAYER_ERRORS if n])
             if files.PROBLEMS:              # a side-loaded file skipped: the next source's copy was used
                 notes = "; ".join([n for n in [notes] + files.PROBLEMS if n])
-            pics = {k: f"{map_id}{n}_4k" for k, n in (("day", ""), ("night", "N"))}
+            from .stack import resolve as _resolve
+            shown = _resolve(map_id)[0]     # a map built as layers: its ground stands for its picture
+            pics = {k: f"{shown}{n}_ground_4k" if f"{shown}{n}_ground_4k" in files.SOURCES else f"{map_id}{n}_4k"
+                    for k, n in (("day", ""), ("night", "N"))}
             source = {k: f"{files.SOURCES[s]} ({files.KINDS.get(s)})" if s in files.SOURCES else None
                       for k, s in pics.items()}
             source.update(places=files.SOURCES.get(f"{map_id} places"), grid=files.SOURCES.get(f"{map_id} grid"))

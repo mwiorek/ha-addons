@@ -89,9 +89,11 @@ def builtin_dirs():
 
 
 def built_in(map_id):
-    """Whether the add-on itself carries the map (its day picture is among the built-in maps)."""
+    """Whether the add-on itself carries the map: its day picture is among the built-in maps, or the map is built
+    in as layers (its stack.json there: the Worlds since 0.5.22, artmode/stack.py)."""
     maps = builtin_dirs()[0]
-    return any(os.path.isfile(os.path.join(maps, f"{map_id}_4k{ext}")) for ext in PICTURE_EXTS)
+    return (any(os.path.isfile(os.path.join(maps, f"{map_id}_4k{ext}")) for ext in PICTURE_EXTS)
+            or os.path.isfile(os.path.join(maps, f"{map_id}.stack.json")))
 
 
 def available(map_id):
