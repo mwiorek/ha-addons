@@ -22,6 +22,9 @@ input_boolean:
     name: Atlas moon
     icon: mdi:moon-waning-gibbous
     initial: true
+  atlas_frame_snow:
+    name: Atlas snow layer
+    icon: mdi:snowflake
 
 input_select:
   atlas_frame_mode:

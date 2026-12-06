@@ -76,6 +76,14 @@ def _load_map(name):
     raise FileNotFoundError(f"no picture {name}")
 
 
+def _grid_of(map_id, shown):
+    """The grid of `map_id`, else of the map it is drawn as (a snow id shown as its map with the snow layer)."""
+    try:
+        return Grid(map_id)
+    except FileNotFoundError:
+        return Grid(shown)
+
+
 class Grid:
     def __init__(self, map_id):
         z = _load_grid(map_id)
@@ -349,13 +357,17 @@ def render(map_id, t, mode="follow", quality=95, **kw):
     return encode(render_image(map_id, t, mode, **kw), "jpg", quality)
 
 
-def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon=True, tomte=True):
+def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon=True, tomte=True, snow=False):
     """The picture (PIL image) of map_id at time t (aware datetime). home = (lat, lon) for the
     home-light mode; layers draw data on top (artmode/layers.py), each given a Context with `data`.
     moon: False leaves the moon and its ground track off (input_boolean.atlas_frame_moon).
-    tomte: on The World (W1 maps), 1-24 December, the daily gråtomte and Santa on Christmas Eve (artmode/tomte.py)."""
+    tomte: on The World (W1 maps), 1-24 December, the daily gråtomte and Santa on Christmas Eve (artmode/tomte.py).
+    snow: lay the day's snow and ice into a map shipped as layers (artmode/stack.py); a map without a snow sheet
+    shows as it is. A snow map's id (R1S) with no calibration of its own is its map with the snow layer on."""
     LAYER_ERRORS.clear()
-    grid = Grid(map_id)
+    from . import live, stack
+    shown, forced = stack.resolve(map_id)
+    grid = Grid(map_id) if shown == map_id else _grid_of(map_id, shown)
     s = ephem.sun_vec(t)
     if mode == "follow":
         w = grid.weight(s)
@@ -366,8 +378,12 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
             wh = 1.0 if mode == "day" else 0.0
         w = np.full((grid.gh, grid.gw), wh, np.float32)
 
-    from . import live
-    live_pics = live.pictures(map_id, grid, _load_map) if live.is_live(map_id) else None
+    if live.is_live(map_id):
+        live_pics = live.pictures(map_id, grid, _load_map)
+    elif stack.is_stacked(shown):       # ground (+ the day's snow), labels, panel
+        live_pics = stack.pictures(shown, grid, (snow or forced) and stack.has_snow(shown))
+    else:
+        live_pics = None
 
     def load(f):                        # a live map's two sheets are coloured by the hour's data (artmode/live.py)
         return live_pics[f.endswith("N_4k")] if live_pics is not None else _load_map(f)

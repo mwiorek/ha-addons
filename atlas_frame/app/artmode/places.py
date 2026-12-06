@@ -151,9 +151,10 @@ def legend_spot(boxes, ornaments, size=None, W=3840, H=2160, margin=80, gap=30):
 def load(map_id, folder=None):
     """The places file of a map: from the maps folder (artmode/files.py) when it has a readable one,
     else the built-in one; an empty set if neither exists."""
-    from . import files
+    from . import files, stack
     builtin = folder or os.environ.get("ATLAS_PLACES", OUT)
-    for src, path in files.candidates("places", f"{map_id}.json", builtin):
+    shown = stack.resolve(map_id)[0]                 # a snow id shown as its map: that map's places, when it has none
+    for src, path in [c for m in dict.fromkeys((map_id, shown)) for c in files.candidates("places", f"{m}.json", builtin)]:
         if not os.path.exists(path):
             continue
         try:

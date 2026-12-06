@@ -96,16 +96,21 @@ def built_in(map_id):
 
 def available(map_id):
     """Whether a map can be shown: built in, or covered by an installed pack's licence (artmode/packs.py); and its
-    day and night pictures, places and grid each exist in some source. Only that they exist; a bad one is still
-    skipped, with a note, when it is loaded."""
-    from . import packs
-    if not built_in(map_id) and not packs.licensed(map_id):
+    day and night pictures (or its layers: artmode/stack.py), places and grid each exist in some source. Only that
+    they exist; a bad one is still skipped, with a note, when it is loaded. A snow map's id (R1S) with no
+    calibration of its own is available when its map is, stacked with a snow sheet (stack.resolve)."""
+    from . import packs, stack
+    shown, _ = stack.resolve(map_id)
+    if not any(built_in(m) or packs.licensed(m) for m in {map_id, shown}):
         return False
     maps, grids, places = builtin_dirs()
-    need = [("places", f"{map_id}.json", places), ("grids", f"{map_id}.npz", grids)]
-    pics = all(any(os.path.isfile(p) for _, p in picture_candidates(stem, maps))
-               for stem in (f"{map_id}_4k", f"{map_id}N_4k"))
-    return pics and all(any(os.path.isfile(p) for _, p in candidates(sub, name, d)) for sub, name, d in need)
+
+    def has(sub, name, d):
+        return any(os.path.isfile(p) for _, p in candidates(sub, name, d))
+    need = [("places", ".json", places), ("grids", ".npz", grids)]
+    pics = stack.is_stacked(shown) or \
+        all(any(os.path.isfile(p) for _, p in picture_candidates(stem, maps)) for stem in (f"{shown}_4k", f"{shown}N_4k"))
+    return pics and all(has(sub, map_id + ext, d) or has(sub, shown + ext, d) for sub, ext, d in need)
 
 
 def reset():

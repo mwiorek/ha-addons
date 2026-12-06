@@ -227,13 +227,46 @@ def fetch_gmasi(now, have=None):
 
 
 FETCHERS = {"ims": (fetch_snow, "IMS"), "gmasi": (fetch_gmasi, "GMASI")}
+# the snow layer on a stacked map (artmode/stack.py): no live.json of its own, so the snow maps' timing and source
+# (live_build.py SNOW_REFRESH_S, SNOW_STALE_S); the same chart and store as every snow map
+SNOW_LAYER = {"kind": "snow", "source": {"kind": "ims"}, "refresh_s": 3 * 3600, "stale_s": 7 * 86400}
+
+
+def stacked_cover(map_id, grid, now=None):
+    """((snow, ice) at 4K or (None, None), info) for a stacked map with the snow layer on; the sensor's figures are
+    kept for status() as a snow map's are. A hemisphere with no chart lays no snow there."""
+    size = (3840, 2160)
+    north, info = snow_field(map_id, now)
+    south, info_s = snow_field(map_id, now, "gmasi") if reaches_south(grid) else (None, None)
+    stamp = _snow_stamp(info) if info_s is None else _snow_stamp(info) + " · " + _snow_stamp(info_s, "GMASI")
+    areas = {}
+    if info_s is not None:
+        areas["south"] = info_s["source"]
+        areas["south_valid"] = info_s["valid"]
+        if south is not None:
+            areas.update(south_snow_km2=round(float(south["snow_km2"])), south_ice_km2=round(float(south["ice_km2"])))
+    key = (info["source"], info["valid"], areas.get("south_valid"))
+    hit = CACHE.get(map_id)
+    if hit and hit.get("key") == key and "cover" in hit:
+        return hit["cover"], hit["info"]
+    cover = (None, None)
+    if north is not None or south is not None:
+        sn, ic, chart = _snow_cover(north["cls"] if north is not None else None,
+                                    south["cls"] if south is not None else None, grid, size)
+        cover = (sn, ic)
+        if chart is not None:
+            a_snow, a_ice, a_land = chart.areas()
+            areas.update(snow_km2=round(a_snow), ice_km2=round(a_ice), snow_share=round(a_snow / max(a_land, 1), 3))
+    full = dict(info, stamp=stamp, **areas)
+    CACHE[map_id] = {"key": key, "cover": cover, "info": full}
+    return cover, full
 
 
 def snow_field(map_id, now=None, src="ims"):
     """(chart {"cls", ...} or None, info) of source `src` to lay the snow by: the newest chart, looked for once it is
     refresh_s since the last look; None when there is none, or the newest is older than stale_s (no snow drawn)."""
     now = time.time() if now is None else now
-    m = meta(map_id)
+    m = meta(map_id) if is_live(map_id) else SNOW_LAYER     # a stacked map with its snow layer on (artmode/stack.py)
     key = src
     if src == "ims":
         key = SOURCE_OF[map_id] = source_key(m)

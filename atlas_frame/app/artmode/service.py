@@ -93,11 +93,13 @@ def _row(word):
     return ids
 
 
-def expand(text, available, pack_maps=None):
+def expand(text, available, pack_maps=None, snow=None):
     """The helper's text as a rotation: ids and words (GROUPS, `installed`, `pack:<id>`), separated by commas or
     spaces, any case; `-X` leaves X out wherever it appears. Returns (maps, named, unknown): the maps in order
     without repeats, the ids named one by one (only those are reported when not installed), and the words that
-    matched nothing. `available(id)`: whether a map's files are there; `pack_maps`: {pack id: [map ids]}."""
+    matched nothing. `available(id)`: whether a map's files are there; `pack_maps`: {pack id: [map ids]}.
+    A word may end in `+S` (snow layer on) or `-S` (off), whatever input_boolean.atlas_frame_snow says:
+    `R1P+S`, `R7:BP+S`, `population+S`; `snow`, a dict, gets {map id: True / False} for those maps."""
     packs_up = {k.upper(): v for k, v in (pack_maps or {}).items()}
 
     def one(word):
@@ -121,7 +123,12 @@ def expand(text, available, pack_maps=None):
         if not word or word == "-":
             continue
         out = word.startswith("-")
+        want = None
+        if len(word) > 2 and word[-2:] in ("+S", "-S") and one(word.lstrip("-")) is None:
+            word, want = word[:-2], word[-2] == "+"     # R1P+S: R1P with its snow layer on (R1S stays an id)
         ids = one(word.lstrip("-"))
+        if ids is not None and want is not None and snow is not None and not out:
+            snow.update({m: want for m in ids})
         if ids is None:
             unknown.append(raw.strip())
         elif out:
@@ -138,11 +145,12 @@ H_MAPS, H_NEXT = "input_text.atlas_frame_maps", "input_button.atlas_frame_next"
 H_WEATHER, H_HOME = "input_boolean.atlas_frame_weather", "input_boolean.atlas_frame_home_readings"
 H_LEGEND = "input_boolean.atlas_frame_legend"
 H_MOON = "input_boolean.atlas_frame_moon"
+H_SNOW = "input_boolean.atlas_frame_snow"   # the snow layer on every map that has one; `R1P+S` / `R1P-S` per map
 STATUS = "sensor.atlas_frame"
 EVENT = "atlas_frame_rendered"
 DEFAULT_OUTPUT = "/share/atlas_frame/latest.jpg"
 DEFAULTS = {H_ON: "on", H_MODE: "Follow the sun", H_MINUTES: "2", H_MAPS: ",".join(DEFAULT_MAPS),
-            H_NEXT: "", H_WEATHER: "off", H_HOME: "off", H_LEGEND: "on", H_MOON: "on"}
+            H_NEXT: "", H_WEATHER: "off", H_HOME: "off", H_LEGEND: "on", H_MOON: "on", H_SNOW: "off"}
 
 
 def log(msg):
@@ -160,16 +168,23 @@ class Controls:
             self.minutes = max(1.0, float(raw[H_MINUTES]))
         except ValueError:
             self.minutes = 2.0
-        maps, self.named, self.unknown = expand(raw[H_MAPS], available or files.available, pack_maps)
+        self.snow_for = {}                          # {map id: on / off} from `+S` / `-S` in the rotation
+        maps, self.named, self.unknown = expand(raw[H_MAPS], available or files.available, pack_maps, self.snow_for)
+        self.snow_all = raw.get(H_SNOW, "off") == "on"
         self.maps = maps or list(DEFAULT_MAPS)
         self.next = raw[H_NEXT]
         self.weather, self.home = raw[H_WEATHER] == "on", raw[H_HOME] == "on"
         self.legend = raw[H_LEGEND] == "on"
         self.moon = raw[H_MOON] == "on"
 
+    def snow(self, map_id):
+        """Whether the map shows the snow layer: its own `+S` / `-S`, else the switch."""
+        return self.snow_for.get(map_id, self.snow_all)
+
     def key(self):
         """What changes the picture: a change pushes a new one at once."""
-        return (self.mode, tuple(self.maps), self.weather, self.home, self.legend, self.moon)
+        return (self.mode, tuple(self.maps), self.weather, self.home, self.legend, self.moon, self.snow_all,
+                tuple(sorted(self.snow_for.items())))
 
 
 class Store:
@@ -298,7 +313,8 @@ class Service:
         files.reset()
         try:
             data, lay, notes = self.data_for(map_id, c)
-            pic = self.renderer(map_id, t, c.mode, home=self.home or render.HOME, layers=lay, data=data, moon=c.moon)
+            pic = self.renderer(map_id, t, c.mode, home=self.home or render.HOME, layers=lay, data=data, moon=c.moon,
+                                snow=c.snow(map_id))
             quality = int(self.opt.get("jpeg_quality") or 95)
             encoded = {}
 
@@ -335,9 +351,12 @@ class Service:
             self.status.update(map_id=map_id, pushed_at=t.isoformat(timespec="seconds"),
                                error="; ".join(failed) or None, notes=notes or None,
                                files_from={k: v for k, v in source.items() if v})
-            from . import live
-            if live.is_live(map_id):            # the live map: where its colours came from, and when
-                self.status["live"] = live.status(map_id)
+            from . import live, stack
+            shown, forced = stack.resolve(map_id)
+            if live.is_live(map_id) or ((c.snow(map_id) or forced) and stack.has_snow(shown)):
+                self.status["live"] = live.status(map_id if live.is_live(map_id) else shown)   # colours / snow: from where, and when
+            else:
+                self.status.pop("live", None)
             where = [o.path for o in written] + ([f"TV as {cid}"] if cid else [])
             sizes = ", ".join(f"{k} {len(v) / 1e6:.1f} MB" for k, v in encoded.items())
             log(f"{map_id} {NAMES[map_id]} ({c.mode}, {why}) {sizes} to {', '.join(where)}")

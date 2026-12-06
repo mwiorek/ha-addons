@@ -217,6 +217,7 @@ takes a picture: a notification, a wall tablet, an upload.
 | `input_button.atlas_frame_next` | Next map now |
 | `input_boolean.atlas_frame_legend` | The weather legend in a free corner (on by default) |
 | `input_boolean.atlas_frame_moon` | The moon (on by default): off leaves it and its track off every map |
+| `input_boolean.atlas_frame_snow` | The snow layer (off by default): the day's snow and ice on every map that comes with one (below); `+S` / `-S` in the rotation set it per map |
 | `input_boolean.atlas_frame_weather` | Temperature and wind at each map's cities (first draft look) |
 | `input_boolean.atlas_frame_home_readings` | Your own sensors at home, where home is on the map |
 
@@ -246,6 +247,20 @@ in any case; ids and words can be mixed, and the rotation keeps the order they c
 | `-<id or word>` | Leave those out, wherever they are in the list: `regions,-R11` |
 | `<place>:<versions>` | A row of the matrix, as the maps card writes it: `R7:BPT` is R7, R7P and R7T (see The maps card) |
 
+**The snow layer.** A map that comes as layers (a map pack built with them: its ground, its names and its own title
+and key as separate files) can show the day's NOAA snow and ice on top of any version of it: the political map,
+population, temperature. On a data map the snow lies under the data, so the cities of the population map stay on top
+of the snow. `input_boolean.atlas_frame_snow` turns it on for every such map; `+S` after an id or word turns it on for
+those maps whatever the switch says, `-S` off: `R1P+S`, `R7:BP+S`, `population+S`, `R1-S`. A map without a snow
+layer shows as it is. W1S and R1S to R16S still work: where a pack has no snow map of its own for them, they are
+their map with the snow layer on. The temperature-now maps (`L`) have no snow layer yet.
+
+**Fixing a name.** A map that comes as layers takes its names from one file per map, shared by all its versions
+(`R1_labels_4k.png`, `R1N_labels_4k.png`; `R1_sv_labels_4k.png` in Swedish). A copy in **my maps** takes over from the
+pack's, so a label edit (the label editor, then `python editor/push_labels.py R1 --edits ... --to <my maps>` on the
+machine that draws the maps) shows on every version of the map, and under the snow layer's names, at the next push,
+with no new pack.
+
 Maps that come from a word and are not installed are skipped without a note; only ids named one by one
 are reported under `maps_missing`. A word or id the add-on does not know is named under `maps_unknown`.
 `map_words` on the sensor repeats this table.
@@ -253,7 +268,7 @@ are reported under `maps_missing`. A word or id the add-on does not know is name
 `sensor.atlas_frame`: the map on the wall, with mode, when it was pushed, when the next is due,
 whether Art Mode is on, and the last error or note. After a push of W1L, `live` says where its
 colours came from (`live` or `climate`), the model time on its legend, when it last fetched, and the
-last fetch error; after W1S or a region's snow map (R1S to R16S), `live` is `live` or `none` (no snow shown), with the chart's date
+last fetch error; after W1S, a region's snow map (R1S to R16S) or any map with the snow layer on, `live` is `live` or `none` (no snow shown), with the chart's date
 (`stamp`: both charts' dates on a map that reaches the south), the snow and ice areas (`snow_km2`, `ice_km2`) and the
 snow's share of the northern land (`snow_share`); on a map that reaches south of the equator also `south` (`live` or
 `none`), the southern snow outside Antarctica and the southern sea ice (`south_snow_km2`, `south_ice_km2`, NOAA's own

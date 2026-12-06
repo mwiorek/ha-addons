@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.21
+- **A snow layer on any map.** A map pack can now carry a map as layers (the ground, its names, its own title and key) instead of one finished picture, and such a map can show the day's NOAA snow and ice on top of any version: population, temperature, the political map. On a data map the snow lies **under** the data, so the population's cities stay on top of a snowed Russia. New switch `input_boolean.atlas_frame_snow` (off by default; copy `atlas_frame_package.yaml` again to get it) turns it on for every map that has it; in the rotation `R1P+S` turns it on for one map and `R1P-S` off, whatever the switch says (`R7:BP+S`, `population+S` work too). `R1S` and `W1S` still work: a snow map with no files of its own is its map with the snow layer on. The temperature-now maps (`L`) have no snow layer yet.
+- **Label fixes without a new pack.** A map shipped as layers takes its names from a separate file, and a copy in **my maps** (`addon_configs/<…>_atlas_frame/maps`) takes over from the pack's. A label edit in the editor reaches every version of the map (and the snow layer on it) at the next push.
+- **Population at night** (from a new pack): the lights start at about 11 people per km² instead of about 80, so the countryside shows its villages at night as the day map shows them; the cities still lead.
+
 ## 0.5.20
 - **December on The World**: from 1 to 23 December a little Swedish gråtomte hides somewhere new on every World map each day (a new place every day, the same all day on all of them, clear of the names and always on land); on Christmas Eve Santa waits at the North Pole with his sleigh. By night his lantern glows. Nothing changes outside 1-24 December or on the regional maps.
 - **Softer twilight** in follow-the-sun: the band between day and night is blended so it keeps its colour (no grey middle), with a faint dusk glow, and is a little wider (full day above +6 degrees of sun, full night below -10; was +4 and -6).
