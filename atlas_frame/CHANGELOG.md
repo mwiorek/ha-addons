@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.24
+- **A Snow switch on the maps card.** Tick *Snow* and the day's snow and ice go on every map in the rotation that can show it; the card says how many. It writes `+S` into the rotation, so no new helper is needed (`+S` on its own in `input_text.atlas_frame_maps` does the same by hand). The add-on updates the card itself; reload the dashboard (or clear the browser cache) to see the switch.
+- **The Worlds without the signal flags.** The row of nautical flags along the top is gone from The World and its population, temperature and economic versions.
+- **The Balkans (R17)** in the map list, the rotation words (`regions`) and the card; it shows once its map pack is installed.
+- Map packs can carry a regional map whose key sits over the sea (Scandinavia, R7) as layers too, with the snow layer.
+
 ## 0.5.23
 - **Fix: the Worlds were skipped in 0.5.22.** The add-on took the five built-in Worlds (W1, W1P, W1T, W1G, W1C), now shipped as layers, for maps it does not carry, so they never showed and the TV kept the last World it had. They show again, with the new names and the snow layer.
 

@@ -78,7 +78,7 @@ pae-paha.pacioos.hawaii.edu, so Home Assistant needs internet access) and recolo
 pushes in between cost no more than any other map. Its legend shows the hour's values at a few places
 and the model time. If the server cannot be reached the last data is kept; after 12 hours without
 data the map shows the 1970 to 2000 average instead, and its legend says so.
-**The World (snow and ice now)** (W1S, not built in) and the regions' snow maps, **R1S to R16S** (e.g. R1S
+**The World (snow and ice now)** (W1S, not built in) and the regions' snow maps, **R1S to R17S** (e.g. R1S
 Europe (snow and ice now), R7S Scandinavia (snow and ice now); none built in, each shown once its files are installed) are the political maps with the day's snow on the land and ice on the sea and lakes laid over them,
 from two daily NOAA charts: north of the equator the Northern Hemisphere's IMS chart (4 km, about 450 KB a day from
 noaadata.apps.nsidc.org; U.S. National Ice Center, NSIDC G02156, doi:10.7265/N52R3PMC, free with credit; it comes out
@@ -224,9 +224,9 @@ takes a picture: a notification, a wall tablet, an upload.
 Map ids: W1 The World, W1P The World (population), W1T The World (temperature), W1L The World (temperature now), W1G The World (economic output), W1C The World (GDP per person), W1U The World (land cover, not built in), W1Z The World (clock, not built in: today's version of W1ZW, W1ZS, W1ZM), R1 Europe, R2 Asia, R3 Africa, R4 North America, R5 South America,
 R6 Oceania, R7 Scandinavia, R8 Northern Africa, R9 The Middle East, R10 East Asia, R11 United
 States, R12 Southern Europe, R13 Southern Africa, R14 Indian Subcontinent, R15 British Isles,
-R16 Central America. Each region also comes as population (`P`), temperature (`T`) and temperature
+R16 Central America, R17 The Balkans. Each region also comes as population (`P`), temperature (`T`) and temperature
 now (`L`), e.g. `R7P` Scandinavia (population), when installed. W1S The World (snow and ice now, not
-built in) and each region's snow form (`S`, R1S to R16S, e.g. `R7S` Scandinavia (snow and ice now)) show the day's
+built in) and each region's snow form (`S`, R1S to R17S, e.g. `R7S` Scandinavia (snow and ice now)) show the day's
 snow and ice, when installed. `maps_catalog` on `sensor.atlas_frame`
 lists them all.
 
@@ -239,9 +239,9 @@ in any case; ids and words can be mixed, and the rotation keeps the order they c
 | `all` | Every map (the clock as W1Z) |
 | `world` | W1, W1P, W1T, W1L, W1S, W1G, W1C, W1U, W1Z |
 | `gdp` | W1G and W1C, the two economic Worlds |
-| `regions` | R1 to R16 |
-| `population`, `temperature`, `live` | That form of The World and of every region (W1P, R1P … R16P) |
-| `snow` | W1S and R1S to R16S, snow and ice now |
+| `regions` | R1 to R17 |
+| `population`, `temperature`, `live` | That form of The World and of every region (W1P, R1P … R17P) |
+| `snow` | W1S and R1S to R17S, snow and ice now |
 | `clock` | W1Z |
 | `pack:<id>` | The maps of an installed map pack (its id is under `map_packs`) |
 | `-<id or word>` | Leave those out, wherever they are in the list: `regions,-R11` |
@@ -250,9 +250,9 @@ in any case; ids and words can be mixed, and the rotation keeps the order they c
 **The snow layer.** A map that comes as layers (a map pack built with them: its ground, its names and its own title
 and key as separate files) can show the day's NOAA snow and ice on top of any version of it: the political map,
 population, temperature. On a data map the snow lies under the data, so the cities of the population map stay on top
-of the snow. `input_boolean.atlas_frame_snow` turns it on for every such map; `+S` after an id or word turns it on for
+of the snow. The **Snow** switch on the maps card turns it on for every such map (it writes `+S` into the rotation, so no extra helper is needed; `input_boolean.atlas_frame_snow` does the same if you have it); `+S` after an id or word turns it on for
 those maps whatever the switch says, `-S` off: `R1P+S`, `R7:BP+S`, `population+S`, `R1-S`. A map without a snow
-layer shows as it is. W1S and R1S to R16S still work: where a pack has no snow map of its own for them, they are
+layer shows as it is. W1S and R1S to R17S still work: where a pack has no snow map of its own for them, they are
 their map with the snow layer on. Built in, The World (`W1`) and The World (population) (`W1P`) have it; the temperature-now maps (`L`) have no snow layer yet.
 
 **Fixing a name.** A map that comes as layers takes its names from one file per map, shared by all its versions
@@ -268,7 +268,7 @@ are reported under `maps_missing`. A word or id the add-on does not know is name
 `sensor.atlas_frame`: the map on the wall, with mode, when it was pushed, when the next is due,
 whether Art Mode is on, and the last error or note. After a push of W1L, `live` says where its
 colours came from (`live` or `climate`), the model time on its legend, when it last fetched, and the
-last fetch error; after W1S, a region's snow map (R1S to R16S) or any map with the snow layer on, `live` is `live` or `none` (no snow shown), with the chart's date
+last fetch error; after W1S, a region's snow map (R1S to R17S) or any map with the snow layer on, `live` is `live` or `none` (no snow shown), with the chart's date
 (`stamp`: both charts' dates on a map that reaches the south), the snow and ice areas (`snow_km2`, `ice_km2`) and the
 snow's share of the northern land (`snow_share`); on a map that reaches south of the equator also `south` (`live` or
 `none`), the southern snow outside Antarctica and the southern sea ice (`south_snow_km2`, `south_ice_km2`, NOAA's own
@@ -289,7 +289,7 @@ entities:
 ```
 
 ### The maps card
-A card for choosing the maps without typing ids: a matrix with a row per place (The World, R1 to R16) and a
+A card for choosing the maps without typing ids: a matrix with a row per place (The World, R1 to R17) and a
 column per version (the map itself, population, temperature, temperature now, snow now, economic output,
 land cover, clock). Each cell is a toggle and shows whether that map is installed; a row's or column's heading turns the
 whole row or column on or off, so live temperature can be on for The World alone. *Only installed* hides the

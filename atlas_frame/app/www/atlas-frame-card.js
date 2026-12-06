@@ -1,11 +1,11 @@
 // Atlas Frame maps card: which maps are in the rotation, as a matrix of places (rows) by versions (columns).
 // Reads sensor.atlas_frame (attributes maps_matrix and maps), writes input_text.atlas_frame_maps as rows such as
-// "W1:BL R7:BPT". The add-on copies this file to /config/www; add /local/atlas-frame-card.js as a dashboard
+// "W1:BL R7:BPT", and "+S" for the snow switch (the day's snow and ice on every map that can show it). The add-on copies this file to /config/www; add /local/atlas-frame-card.js as a dashboard
 // resource (JavaScript module), then a card:
 //   type: custom:atlas-frame-card
 //   entity: sensor.atlas_frame          # optional
 //   only_installed: false               # optional: start with places that have nothing installed hidden
-const VERSION = "0.5.8";
+const VERSION = "0.5.24";
 const SHORT = { B: "Map", P: "Pop.", T: "Temp.", L: "Live", S: "Snow", G: "Econ.", C: "GDP/p.", U: "Land", Z: "Clock" };
 
 class AtlasFrameCard extends HTMLElement {
@@ -60,6 +60,9 @@ class AtlasFrameCard extends HTMLElement {
     const waiting = picked.filter((c) => c.status === "not installed").length;
     const extra = [...chosen].filter((m) => !inMatrix.has(m));
     const helper = this._hass.states[mx.helper];
+    const snowOn = this._snowOn(helper);
+    const sl = st.attributes.snow_layer;            // older add-ons: no snow switch
+    const snowMaps = sl ? sl.maps.length : 0;
 
     const head = versions.map((v) =>
       `<th><button class="col" data-col="${v}" title="${mx.versions[v]}: all on or off">${SHORT[v] || v}</button></th>`).join("");
@@ -79,9 +82,14 @@ class AtlasFrameCard extends HTMLElement {
     root.innerHTML = `${STYLE}<ha-card>
       <div class="top">
         <div class="title">Atlas Frame maps</div>
-        <label class="only"><input type="checkbox" ${this._only ? "checked" : ""}> Only installed</label>
+        <div class="switches">
+          ${sl ? `<label class="only snow" title="The day's NOAA snow and ice on every map that can show it">
+            <input type="checkbox" ${snowOn ? "checked" : ""}> Snow</label>` : ""}
+          <label class="only"><input type="checkbox" ${this._only ? "checked" : ""}> Only installed</label>
+        </div>
       </div>
       <div class="sum">${picked.length + extra.length} in the rotation${waiting ? ` · <span class="warn">${waiting} not installed yet</span>, skipped until they are` : ""}</div>
+      ${sl && snowOn ? `<div class="sum">Snow on ${snowMaps ? `${snowMaps} map${snowMaps > 1 ? "s" : ""} in the rotation` : "no map in the rotation yet: it needs a map built with a snow layer"}</div>` : ""}
       ${helper ? "" : `<div class="note err"><b>${mx.helper}</b> not found: add the Atlas Frame helpers package (DOCS, Controls).</div>`}
       <div class="wrap"><table>
         <thead><tr><th></th>${head}</tr></thead>
@@ -97,8 +105,13 @@ class AtlasFrameCard extends HTMLElement {
       <div class="msg" role="status"></div>
     </ha-card>`;
 
-    root.querySelector(".only input").addEventListener("change", (e) => {
+    root.querySelector(".only:not(.snow) input").addEventListener("change", (e) => {
       this._only = e.target.checked; this._render();
+    });
+    const snowBox = root.querySelector(".snow input");
+    if (snowBox) snowBox.addEventListener("change", (e) => {
+      this._snowWant = e.target.checked; this._snowAt = Date.now();
+      this._write(chosen, mx, extra);
     });
     root.querySelectorAll("button.cell").forEach((b) => b.addEventListener("click", () => {
       const next = new Set(chosen);
@@ -125,6 +138,13 @@ class AtlasFrameCard extends HTMLElement {
     if (m) m.textContent = text;
   }
 
+  _snowOn(helper) {               // "+S" on its own in the rotation, or the switch just flipped here
+    const has = !!helper && helper.state.split(/[,\s]+/).some((w) => w.toUpperCase() === "+S");
+    if (this._snowWant !== undefined && this._snowWant !== has && Date.now() - this._snowAt < 15000) return this._snowWant;
+    this._snowWant = undefined;
+    return has;
+  }
+
   _write(next, mx, extra) {
     const versions = Object.keys(mx.versions);
     const parts = mx.places.map((p) => {
@@ -132,8 +152,10 @@ class AtlasFrameCard extends HTMLElement {
       return letters ? `${p.id}:${letters}` : null;
     }).filter(Boolean);
     const keep = extra.filter((m) => next.has(m));
-    const value = [...parts, ...keep].join(" ");
-    if (!value) { this._say("Keep at least one map in the rotation."); return; }
+    const helper0 = this._hass.states[mx.helper];
+    const snow = this._snowOn(helper0) ? ["+S"] : [];
+    const value = [...parts, ...keep, ...snow].join(" ");
+    if (!parts.length && !keep.length) { this._say("Keep at least one map in the rotation."); return; }
     const helper = this._hass.states[mx.helper];
     if (!helper) { this._say(`${mx.helper} not found.`); return; }
     const max = Number(helper.attributes.max || 255);
@@ -150,6 +172,7 @@ const STYLE = `<style>
   ha-card { padding: 12px 12px 10px; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .title { font-size: 1.15em; font-weight: 500; }
+  .switches { display: flex; gap: 12px; align-items: center; }
   .only { font-size: .85em; color: var(--secondary-text-color); display: flex; align-items: center; gap: 4px; cursor: pointer; }
   .sum { font-size: .9em; color: var(--secondary-text-color); margin: 2px 0 8px; }
   .warn { color: var(--warning-color, #c77700); }

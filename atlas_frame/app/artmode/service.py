@@ -26,20 +26,20 @@ RETRY = 60                  # seconds before trying again after a failed push
 
 MODES = {"Follow the sun": "follow", "Home light": "home", "Hold day": "day", "Hold dark": "night"}
 ALL_MAPS = ["W1", "W1P", "W1T", "W1L", "W1S", "W1G", "W1C", "W1U", "W1Z", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12",
-            "R13", "R14", "R15", "R16"]
+            "R13", "R14", "R15", "R16", "R17"]
 DEFAULT_MAPS = list(ALL_MAPS)          # the rotation when the helper names none; the forms below join only by name
 NAMES = {"W1": "The World", "W1P": "The World (population)", "W1T": "The World (temperature)", "W1L": "The World (temperature now)", "W1S": "The World (snow and ice now)", "W1G": "The World (economic output)", "W1C": "The World (GDP per person)", "W1U": "The World (land cover)", "R1": "Europe", "R2": "Asia", "R3": "Africa", "R4": "North America",
          "R5": "South America", "R6": "Oceania", "R7": "Scandinavia", "R8": "Northern Africa",
          "R9": "The Middle East", "R10": "East Asia", "R11": "United States", "R12": "Southern Europe",
          "R13": "Southern Africa", "R14": "Indian Subcontinent", "R15": "British Isles",
-         "R16": "Central America"}
+         "R16": "Central America", "R17": "The Balkans"}
 # side-loaded forms of a map: <id>P (population), <id>T (temperature), <id>L (temperature now)
 FORMS = {"P": "population", "T": "temperature", "L": "temperature now"}
 for _r in [m for m in ALL_MAPS if m.startswith("R")]:
     for _f, _what in FORMS.items():
         NAMES[_r + _f] = f"{NAMES[_r]} ({_what})"
 ALL_MAPS += [m + f for m in ALL_MAPS if m.startswith("R") for f in FORMS]
-# snow and ice now, laid over the political map (artmode/live.py, NOAA IMS): every region (R1S ... R16S), each shown
+# snow and ice now, laid over the political map (artmode/live.py, NOAA IMS): every region (R1S ... R17S), each shown
 # once its files are installed; south of the equator nothing (the chart is the Northern Hemisphere's)
 SNOW_REGIONS = [m for m in DEFAULT_MAPS if m.startswith("R")]
 for _r in SNOW_REGIONS:
@@ -99,7 +99,8 @@ def expand(text, available, pack_maps=None, snow=None):
     without repeats, the ids named one by one (only those are reported when not installed), and the words that
     matched nothing. `available(id)`: whether a map's files are there; `pack_maps`: {pack id: [map ids]}.
     A word may end in `+S` (snow layer on) or `-S` (off), whatever input_boolean.atlas_frame_snow says:
-    `R1P+S`, `R7:BP+S`, `population+S`; `snow`, a dict, gets {map id: True / False} for those maps."""
+    `R1P+S`, `R7:BP+S`, `population+S`; `snow`, a dict, gets {map id: True / False} for those maps. `+S` on its own
+    (the card's snow switch) turns the snow layer on for every map: `snow` gets {"*": True}."""
     packs_up = {k.upper(): v for k, v in (pack_maps or {}).items()}
 
     def one(word):
@@ -121,6 +122,10 @@ def expand(text, available, pack_maps=None, snow=None):
     for raw in re.split(r"[,\s]+", text or ""):
         word = raw.strip().upper()
         if not word or word == "-":
+            continue
+        if word == "+S":                                # the snow layer on everywhere (the card's switch)
+            if snow is not None:
+                snow["*"] = True
             continue
         out = word.startswith("-")
         want = None
@@ -170,7 +175,7 @@ class Controls:
             self.minutes = 2.0
         self.snow_for = {}                          # {map id: on / off} from `+S` / `-S` in the rotation
         maps, self.named, self.unknown = expand(raw[H_MAPS], available or files.available, pack_maps, self.snow_for)
-        self.snow_all = raw.get(H_SNOW, "off") == "on"
+        self.snow_all = raw.get(H_SNOW, "off") == "on" or self.snow_for.pop("*", False)
         self.maps = maps or list(DEFAULT_MAPS)
         self.next = raw[H_NEXT]
         self.weather, self.home = raw[H_WEATHER] == "on", raw[H_HOME] == "on"
@@ -484,6 +489,9 @@ class Service:
                                      "map_words")
         attrs["maps_catalog"] = self.catalog()
         attrs["maps_matrix"] = self.matrix()
+        from .stack import has_snow, resolve        # the card's snow switch: whether it is on, and which maps take it
+        attrs["snow_layer"] = {"on": c.snow_all, "token": "+S",
+                               "maps": [m for m in c.maps if has_snow(resolve(m)[0])]}
         attrs["map_words"] = GROUP_HELP
         pk = packs.summary()
         if pk["installed"] or pk["refused"]:          # who each map pack is licensed to, and any refused

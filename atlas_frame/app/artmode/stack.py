@@ -7,7 +7,8 @@ snow layer is on, then the labels, then the map's own panel.
     <family>_landw_4k.png   L      each pixel's land share: snow goes on the land, ice on the water
     <family>_labels_4k.png  RGBA   every name, one per family and theme (R1 and R1N): R1, R1P, R1T ... share it
     <id>_panel_4k.png       RGBA   this map's own title, key or flags, scale bar and frame
-    <id>.stack.json                {"labels": "<family>"}: which labels layer the map takes
+    <id>.stack.json                {"labels": "<family or id>", "family": "<family>"}: which labels layer the map
+                                   takes (its own when its key lies over the map, R7P), and whose land share
 
 The night map's files carry its N (R1PN_ground_4k, R1N_labels_4k). Every file may come in the add-on's language
 (R1_sv_labels_4k: files.localized), and from any source: a labels layer in "my maps" (editor/push_labels.py) takes
@@ -56,7 +57,7 @@ def has_snow(map_id):
     """Whether the map can take the snow layer: a snow sheet for both themes and the land share."""
     m = meta(map_id)
     return (m is not None and all(_find(f"{s}_snow_4k") for s in (map_id, map_id + "N"))
-            and _find(f"{m['labels']}_landw_4k") is not None)
+            and _find(f"{m.get('family', m['labels'])}_landw_4k") is not None)
 
 
 def resolve(map_id):
@@ -86,7 +87,7 @@ def pictures(map_id, grid, snow=False, now=None):
     """(day, night) RGB arrays of a stacked map; with `snow`, the day's snow and ice in its ground."""
     from . import live
     m = meta(map_id)
-    fam = m["labels"]
+    fam, land = m["labels"], m.get("family", m["labels"])    # R7P: its own labels; the land share is the family's
     cover, info = None, None
     if snow:
         cover, info = live.stacked_cover(map_id, grid, now)
@@ -95,7 +96,7 @@ def pictures(map_id, grid, snow=False, now=None):
         sid, lid = (map_id + "N", fam + "N") if night else (map_id, fam)
         stems = [f"{sid}_ground_4k", f"{lid}_labels_4k", f"{sid}_panel_4k"]
         if cover is not None:
-            stems += [f"{sid}_snow_4k", f"{fam}_landw_4k"]
+            stems += [f"{sid}_snow_4k", f"{land}_landw_4k"]
         key = (tuple((s, f, os.path.getmtime(f[1]) if f else None) for s in stems for f in [_find(s)]), info and (info.get("source"), info.get("valid"), info.get("south_valid")))
         hit = CACHE.get(sid)
         if hit and hit["key"] == key:
