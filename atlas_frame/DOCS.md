@@ -253,13 +253,13 @@ population, temperature. On a data map the snow lies under the data, so the citi
 of the snow. `input_boolean.atlas_frame_snow` turns it on for every such map; `+S` after an id or word turns it on for
 those maps whatever the switch says, `-S` off: `R1P+S`, `R7:BP+S`, `population+S`, `R1-S`. A map without a snow
 layer shows as it is. W1S and R1S to R16S still work: where a pack has no snow map of its own for them, they are
-their map with the snow layer on. The temperature-now maps (`L`) have no snow layer yet.
+their map with the snow layer on. Built in, The World (`W1`) and The World (population) (`W1P`) have it; the temperature-now maps (`L`) have no snow layer yet.
 
 **Fixing a name.** A map that comes as layers takes its names from one file per map, shared by all its versions
 (`R1_labels_4k.png`, `R1N_labels_4k.png`; `R1_sv_labels_4k.png` in Swedish). A copy in **my maps** takes over from the
 pack's, so a label edit (the label editor, then `python editor/push_labels.py R1 --edits ... --to <my maps>` on the
 machine that draws the maps) shows on every version of the map, and under the snow layer's names, at the next push,
-with no new pack.
+with no new pack. The built-in Worlds (W1, W1P, W1T, W1G, W1C) come as layers too: `push_labels.py W1` fixes a name on all of them, aged paper, folds and stains included.
 
 Maps that come from a word and are not installed are skipped without a note; only ids named one by one
 are reported under `maps_missing`. A word or id the add-on does not know is named under `maps_unknown`.

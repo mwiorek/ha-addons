@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.22
+- **The built-in Worlds come as layers.** The World, its population, temperature, economic output and GDP-per-person versions now ship as a ground, one shared set of names and their own plates, with the old paper's folds, foxing, coffee rings and burn laid on each part so the stacked picture is the same aged sheet. A label fix for the World (`push_labels.py W1`) now reaches all five at the next push, with no new add-on.
+- **Snow on the World.** The World and The World (population) carry the snow layer: `W1P+S` in the rotation, or the snow switch, lays the day's snow and ice under the population. `W1S` is now The World with the snow layer on.
+- **The World's names** are the label editor's newest placements on every version (they were on W1S only).
+
 ## 0.5.21
 - **A snow layer on any map.** A map pack can now carry a map as layers (the ground, its names, its own title and key) instead of one finished picture, and such a map can show the day's NOAA snow and ice on top of any version: population, temperature, the political map. On a data map the snow lies **under** the data, so the population's cities stay on top of a snowed Russia. New switch `input_boolean.atlas_frame_snow` (off by default; copy `atlas_frame_package.yaml` again to get it) turns it on for every map that has it; in the rotation `R1P+S` turns it on for one map and `R1P-S` off, whatever the switch says (`R7:BP+S`, `population+S` work too). `R1S` and `W1S` still work: a snow map with no files of its own is its map with the snow layer on. The temperature-now maps (`L`) have no snow layer yet.
 - **Label fixes without a new pack.** A map shipped as layers takes its names from a separate file, and a copy in **my maps** (`addon_configs/<…>_atlas_frame/maps`) takes over from the pack's. A label edit in the editor reaches every version of the map (and the snow layer on it) at the next push.
