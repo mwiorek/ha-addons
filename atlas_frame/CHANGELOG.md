@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.25
+- **Snow per map on the maps card.** Each cell now has three states, tap by tap: off, in the rotation, in the rotation **with snow** (an ice-white cell with a snowflake). It replaces 0.5.24's single Snow switch, which a narrow screen could hide, and the separate *Snow* column is gone. In the rotation text a `*` after a letter marks it: `R1:BP*T`. The old snow ids (`R1S`) and `+S` still work when typed.
+- The dashboard card's resource is best added as `/local/atlas-frame-card.js?v=0.5.25`: raising the number after an update makes the browser load the new card.
+
 ## 0.5.24
 - **A Snow switch on the maps card.** Tick *Snow* and the day's snow and ice go on every map in the rotation that can show it; the card says how many. It writes `+S` into the rotation, so no new helper is needed (`+S` on its own in `input_text.atlas_frame_maps` does the same by hand). The add-on updates the card itself; reload the dashboard (or clear the browser cache) to see the switch.
 - **The Worlds without the signal flags.** The row of nautical flags along the top is gone from The World and its population, temperature and economic versions.

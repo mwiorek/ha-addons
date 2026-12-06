@@ -250,7 +250,7 @@ in any case; ids and words can be mixed, and the rotation keeps the order they c
 **The snow layer.** A map that comes as layers (a map pack built with them: its ground, its names and its own title
 and key as separate files) can show the day's NOAA snow and ice on top of any version of it: the political map,
 population, temperature. On a data map the snow lies under the data, so the cities of the population map stay on top
-of the snow. The **Snow** switch on the maps card turns it on for every such map (it writes `+S` into the rotation, so no extra helper is needed; `input_boolean.atlas_frame_snow` does the same if you have it); `+S` after an id or word turns it on for
+of the snow. On the maps card each cell has three states: tap once for in the rotation, again for **with snow** (a snowflake), again for off; the card writes a `*` after the letter (`R1:BP*T`: Europe's population with snow). `+S` on its own in the rotation, or `input_boolean.atlas_frame_snow`, turns it on for every such map; `+S` after an id or word turns it on for
 those maps whatever the switch says, `-S` off: `R1P+S`, `R7:BP+S`, `population+S`, `R1-S`. A map without a snow
 layer shows as it is. W1S and R1S to R17S still work: where a pack has no snow map of its own for them, they are
 their map with the snow layer on. Built in, The World (`W1`) and The World (population) (`W1P`) have it; the temperature-now maps (`L`) have no snow layer yet.
@@ -290,14 +290,16 @@ entities:
 
 ### The maps card
 A card for choosing the maps without typing ids: a matrix with a row per place (The World, R1 to R17) and a
-column per version (the map itself, population, temperature, temperature now, snow now, economic output,
-land cover, clock). Each cell is a toggle and shows whether that map is installed; a row's or column's heading turns the
+column per version (the map itself, population, temperature, temperature now, economic output,
+land cover, clock). Each cell has three states, tap by tap: off, in the rotation, in the rotation with the snow layer
+(a snowflake, on maps that can show it), and shows whether that map is installed; a row's or column's heading turns the
 whole row or column on or off, so live temperature can be on for The World alone. *Only installed* hides the
 places that have nothing installed.
 
 1. The add-on puts the card in Home Assistant's `www` folder when it starts (`/local/atlas-frame-card.js`).
-2. Once: **Settings, Dashboards, ⋮, Resources, Add resource**: URL `/local/atlas-frame-card.js`, type
-   *JavaScript module*. Reload the browser.
+2. Once: **Settings, Dashboards, ⋮, Resources, Add resource**: URL `/local/atlas-frame-card.js?v=0.5.25`, type
+   *JavaScript module*. Reload the browser. After an update, raise the `?v=` number to the new version (or
+   reset the phone app's frontend cache) so the browser loads the new card.
 3. Add the card to a dashboard (it is listed as *Atlas Frame maps*), or in YAML:
 ```yaml
 type: custom:atlas-frame-card

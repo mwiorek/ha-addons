@@ -1,11 +1,12 @@
 // Atlas Frame maps card: which maps are in the rotation, as a matrix of places (rows) by versions (columns).
 // Reads sensor.atlas_frame (attributes maps_matrix and maps), writes input_text.atlas_frame_maps as rows such as
-// "W1:BL R7:BPT", and "+S" for the snow switch (the day's snow and ice on every map that can show it). The add-on copies this file to /config/www; add /local/atlas-frame-card.js as a dashboard
+// "W1:BL R7:BP*T": each cell off, in the rotation, or in the rotation with the day's snow and ice (a "*" after its
+// letter); a tap moves it on. The add-on copies this file to /config/www; add /local/atlas-frame-card.js as a dashboard
 // resource (JavaScript module), then a card:
 //   type: custom:atlas-frame-card
 //   entity: sensor.atlas_frame          # optional
 //   only_installed: false               # optional: start with places that have nothing installed hidden
-const VERSION = "0.5.24";
+const VERSION = "0.5.25";
 const SHORT = { B: "Map", P: "Pop.", T: "Temp.", L: "Live", S: "Snow", G: "Econ.", C: "GDP/p.", U: "Land", Z: "Clock" };
 
 class AtlasFrameCard extends HTMLElement {
@@ -60,9 +61,8 @@ class AtlasFrameCard extends HTMLElement {
     const waiting = picked.filter((c) => c.status === "not installed").length;
     const extra = [...chosen].filter((m) => !inMatrix.has(m));
     const helper = this._hass.states[mx.helper];
-    const snowOn = this._snowOn(helper);
-    const sl = st.attributes.snow_layer;            // older add-ons: no snow switch
-    const snowMaps = sl ? sl.maps.length : 0;
+    const sl = st.attributes.snow_layer;            // older add-ons: no snow per cell
+    const snowy = this._snowy(st);
 
     const head = versions.map((v) =>
       `<th><button class="col" data-col="${v}" title="${mx.versions[v]}: all on or off">${SHORT[v] || v}</button></th>`).join("");
@@ -70,10 +70,11 @@ class AtlasFrameCard extends HTMLElement {
       const tds = versions.map((v) => {
         const c = p.cells[v];
         if (!c) return `<td class="none"></td>`;
-        const on = chosen.has(c.map), have = c.status !== "not installed";
-        const tip = `${c.map} ${p.name}, ${mx.versions[v].toLowerCase()}: ${c.status}${on ? ", in the rotation" : ""}`;
-        return `<td><button class="cell ${on ? "on" : "off"} ${have ? "have" : "missing"}" data-map="${c.map}"
-          title="${tip}" aria-label="${tip}" aria-pressed="${on}">${on ? CHECK : ""}</button></td>`;
+        const on = chosen.has(c.map), have = c.status !== "not installed", snow = on && snowy.has(c.map);
+        const tip = `${c.map} ${p.name}, ${mx.versions[v].toLowerCase()}: ${c.status}` +
+          `${on ? ", in the rotation" : ""}${snow ? ", with snow" : ""}`;
+        return `<td><button class="cell ${on ? "on" : "off"} ${snow ? "snow" : ""} ${have ? "have" : "missing"}"
+          data-map="${c.map}" title="${tip}" aria-label="${tip}" aria-pressed="${on}">${snow ? FLAKE : on ? CHECK : ""}</button></td>`;
       }).join("");
       return `<tr><th class="place"><button class="row" data-row="${p.id}" title="${p.name}: all on or off">
         <span class="id">${p.id}</span> ${p.name}</button></th>${tds}</tr>`;
@@ -82,14 +83,9 @@ class AtlasFrameCard extends HTMLElement {
     root.innerHTML = `${STYLE}<ha-card>
       <div class="top">
         <div class="title">Atlas Frame maps</div>
-        <div class="switches">
-          ${sl ? `<label class="only snow" title="The day's NOAA snow and ice on every map that can show it">
-            <input type="checkbox" ${snowOn ? "checked" : ""}> Snow</label>` : ""}
-          <label class="only"><input type="checkbox" ${this._only ? "checked" : ""}> Only installed</label>
-        </div>
+        <label class="only"><input type="checkbox" ${this._only ? "checked" : ""}> Only installed</label>
       </div>
       <div class="sum">${picked.length + extra.length} in the rotation${waiting ? ` · <span class="warn">${waiting} not installed yet</span>, skipped until they are` : ""}</div>
-      ${sl && snowOn ? `<div class="sum">Snow on ${snowMaps ? `${snowMaps} map${snowMaps > 1 ? "s" : ""} in the rotation` : "no map in the rotation yet: it needs a map built with a snow layer"}</div>` : ""}
       ${helper ? "" : `<div class="note err"><b>${mx.helper}</b> not found: add the Atlas Frame helpers package (DOCS, Controls).</div>`}
       <div class="wrap"><table>
         <thead><tr><th></th>${head}</tr></thead>
@@ -98,6 +94,7 @@ class AtlasFrameCard extends HTMLElement {
       ${extra.length ? `<div class="note">Also in the rotation, not in the matrix: ${extra.join(", ")}</div>` : ""}
       <div class="legend">
         <span><i class="cell on have">${CHECK}</i> in the rotation</span>
+        ${sl ? `<span><i class="cell on snow have">${FLAKE}</i> with snow (tap again)</span>` : ""}
         <span><i class="cell on missing">${CHECK}</i> chosen, not installed</span>
         <span><i class="cell off have"></i> installed</span>
         <span><i class="cell off missing"></i> not installed</span>
@@ -105,24 +102,21 @@ class AtlasFrameCard extends HTMLElement {
       <div class="msg" role="status"></div>
     </ha-card>`;
 
-    root.querySelector(".only:not(.snow) input").addEventListener("change", (e) => {
+    root.querySelector(".only input").addEventListener("change", (e) => {
       this._only = e.target.checked; this._render();
     });
-    const snowBox = root.querySelector(".snow input");
-    if (snowBox) snowBox.addEventListener("change", (e) => {
-      this._snowWant = e.target.checked; this._snowAt = Date.now();
-      this._write(chosen, mx, extra);
-    });
     root.querySelectorAll("button.cell").forEach((b) => b.addEventListener("click", () => {
-      const next = new Set(chosen);
-      next.has(b.dataset.map) ? next.delete(b.dataset.map) : next.add(b.dataset.map);
-      this._write(next, mx, extra);
+      const m = b.dataset.map, next = new Set(chosen), flakes = new Set(snowy);
+      if (!next.has(m)) next.add(m);                                  // off -> in the rotation
+      else if (sl && !flakes.has(m)) flakes.add(m);                   // -> with snow
+      else { next.delete(m); flakes.delete(m); }                      // -> off
+      this._write(next, mx, extra, flakes);
     }));
     const toggleAll = (list) => {
       const next = new Set(chosen);
       const all = list.every((m) => next.has(m));
       list.forEach((m) => (all ? next.delete(m) : next.add(m)));
-      this._write(next, mx, extra);
+      this._write(next, mx, extra, snowy);
     };
     root.querySelectorAll("button.row").forEach((b) => b.addEventListener("click", () => {
       const p = mx.places.find((x) => x.id === b.dataset.row);
@@ -138,41 +132,42 @@ class AtlasFrameCard extends HTMLElement {
     if (m) m.textContent = text;
   }
 
-  _snowOn(helper) {               // "+S" on its own in the rotation, or the switch just flipped here
-    const has = !!helper && helper.state.split(/[,\s]+/).some((w) => w.toUpperCase() === "+S");
-    if (this._snowWant !== undefined && this._snowWant !== has && Date.now() - this._snowAt < 15000) return this._snowWant;
-    this._snowWant = undefined;
-    return has;
+  _snowy(st) {                    // the maps shown with snow, or the cells just tapped here (until the sensor agrees)
+    const sl = st.attributes.snow_layer;
+    const now = new Set(sl && Array.isArray(sl.on) ? sl.on : []);
+    if (this._flakes && Date.now() - this._pendingAt < 15000 &&
+        !(this._flakes.size === now.size && [...this._flakes].every((m) => now.has(m)))) return new Set(this._flakes);
+    this._flakes = null;
+    return now;
   }
 
-  _write(next, mx, extra) {
+  _write(next, mx, extra, flakes) {
     const versions = Object.keys(mx.versions);
     const parts = mx.places.map((p) => {
-      const letters = versions.filter((v) => p.cells[v] && next.has(p.cells[v].map)).join("");
+      const letters = versions.filter((v) => p.cells[v] && next.has(p.cells[v].map))
+        .map((v) => v + (flakes && flakes.has(p.cells[v].map) ? "*" : "")).join("");
       return letters ? `${p.id}:${letters}` : null;
     }).filter(Boolean);
     const keep = extra.filter((m) => next.has(m));
-    const helper0 = this._hass.states[mx.helper];
-    const snow = this._snowOn(helper0) ? ["+S"] : [];
-    const value = [...parts, ...keep, ...snow].join(" ");
+    const value = [...parts, ...keep].join(" ");
     if (!parts.length && !keep.length) { this._say("Keep at least one map in the rotation."); return; }
     const helper = this._hass.states[mx.helper];
     if (!helper) { this._say(`${mx.helper} not found.`); return; }
     const max = Number(helper.attributes.max || 255);
     if (value.length > max) { this._say(`Too many rows for ${mx.helper} (${value.length} of ${max} characters).`); return; }
-    this._pending = next; this._pendingAt = Date.now();
+    this._pending = next; this._flakes = flakes ? new Set(flakes) : null; this._pendingAt = Date.now();
     this._hass.callService("input_text", "set_value", { entity_id: mx.helper, value })
       .catch((e) => { this._pending = null; this._render(); this._say(`Could not save: ${e.message || e}`); });
     this._key = null; this._render();
   }
 }
 
+const FLAKE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13.2 18.6 12l2.2-1.2-.9-1.6-3.1 1.7-1.9-1.1 2.6-1.5.6-3.4-1.8-.3-.4 2.2-2.5 1.4V6l2.1-2.1L14.2 2.6 12 4.8 9.8 2.6 8.5 3.9 10.6 6v2.6L8.1 7.2 7.7 5l-1.8.3.6 3.4 2.6 1.5-1.9 1.1-3.1-1.7-.9 1.6L5.4 12l-2.2 1.2.9 1.6 3.1-1.7 1.9 1.1-2.6 1.5-.6 3.4 1.8.3.4-2.2 2.5-1.4V18l-2.1 2.1 1.3 1.3 2.2-2.2 2.2 2.2 1.3-1.3-2.1-2.1v-2.6l2.5 1.4.4 2.2 1.8-.3-.6-3.4-2.6-1.5 1.9-1.1 3.1 1.7z"/></svg>`;
 const CHECK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>`;
 const STYLE = `<style>
   ha-card { padding: 12px 12px 10px; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .title { font-size: 1.15em; font-weight: 500; }
-  .switches { display: flex; gap: 12px; align-items: center; }
   .only { font-size: .85em; color: var(--secondary-text-color); display: flex; align-items: center; gap: 4px; cursor: pointer; }
   .sum { font-size: .9em; color: var(--secondary-text-color); margin: 2px 0 8px; }
   .warn { color: var(--warning-color, #c77700); }
@@ -190,6 +185,7 @@ const STYLE = `<style>
   .cell svg { width: 18px; height: 18px; fill: currentColor; }
   .cell.on.have { background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .cell.on.missing { border: 2px solid var(--warning-color, #c77700); color: var(--warning-color, #c77700); }
+  .cell.on.snow.have { background: #e8f3fc; color: #1f6fb2; border: 2px solid #8cc4ef; }
   .cell.off.have { border: 2px solid var(--secondary-text-color); opacity: .7; }
   .cell.off.missing { border: 2px dashed var(--divider-color, #8886); }
   button.cell:hover { outline: 2px solid var(--primary-color); outline-offset: 1px; }

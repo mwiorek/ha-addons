@@ -99,8 +99,9 @@ def expand(text, available, pack_maps=None, snow=None):
     without repeats, the ids named one by one (only those are reported when not installed), and the words that
     matched nothing. `available(id)`: whether a map's files are there; `pack_maps`: {pack id: [map ids]}.
     A word may end in `+S` (snow layer on) or `-S` (off), whatever input_boolean.atlas_frame_snow says:
-    `R1P+S`, `R7:BP+S`, `population+S`; `snow`, a dict, gets {map id: True / False} for those maps. `+S` on its own
-    (the card's snow switch) turns the snow layer on for every map: `snow` gets {"*": True}."""
+    `R1P+S`, `R7:BP+S`, `population+S`; `snow`, a dict, gets {map id: True / False} for those maps. In a row a `*`
+    after a letter turns it on for that cell (the card's three-state cells): `R1:BP*T` is R1, R1P with snow, R1T.
+    `+S` on its own turns the snow layer on for every map: `snow` gets {"*": True}."""
     packs_up = {k.upper(): v for k, v in (pack_maps or {}).items()}
 
     def one(word):
@@ -128,12 +129,19 @@ def expand(text, available, pack_maps=None, snow=None):
                 snow["*"] = True
             continue
         out = word.startswith("-")
+        starred = []                                    # R1:BP*T: the cells marked for snow
+        if ":" in word and "*" in word:
+            place, _, letters = word.lstrip("-").partition(":")
+            starred = [cell(place, letters[i - 1]) for i, ch in enumerate(letters) if ch == "*" and i > 0]
+            word = word.replace("*", "")
         want = None
         if len(word) > 2 and word[-2:] in ("+S", "-S") and one(word.lstrip("-")) is None:
             word, want = word[:-2], word[-2] == "+"     # R1P+S: R1P with its snow layer on (R1S stays an id)
         ids = one(word.lstrip("-"))
         if ids is not None and want is not None and snow is not None and not out:
             snow.update({m: want for m in ids})
+        if ids is not None and starred and snow is not None and not out:
+            snow.update({m: True for m in starred if m})
         if ids is None:
             unknown.append(raw.strip())
         elif out:
@@ -474,9 +482,9 @@ class Service:
             return "built in" if files.built_in(m) else "pack " + next(
                 (pid for pid, i in sorted(packs.INSTALLED.items()) if m in i["licence"].get("maps", [])), "?")
         rows = [{"id": p, "name": NAMES[p],
-                 "cells": {v: {"map": m, "status": status(m)} for v in VERSIONS if (m := cell(p, v))}}
+                 "cells": {v: {"map": m, "status": status(m)} for v in VERSIONS if v != "S" and (m := cell(p, v))}}
                 for p in PLACES]
-        used = [v for v in VERSIONS if any(v in r["cells"] for r in rows)]
+        used = [v for v in VERSIONS if any(v in r["cells"] for r in rows)]   # no S: snow is a cell state (`R1:P*`)
         return {"versions": {v: VERSIONS[v] for v in used}, "places": rows, "helper": H_MAPS}
 
     def report(self, state, c):
@@ -490,8 +498,8 @@ class Service:
         attrs["maps_catalog"] = self.catalog()
         attrs["maps_matrix"] = self.matrix()
         from .stack import has_snow, resolve        # the card's snow switch: whether it is on, and which maps take it
-        attrs["snow_layer"] = {"on": c.snow_all, "token": "+S",
-                               "maps": [m for m in c.maps if has_snow(resolve(m)[0])]}
+        attrs["snow_layer"] = {"all": c.snow_all, "on": [m for m in c.maps if c.snow(m)],
+                               "can": [m for m in c.maps if has_snow(resolve(m)[0])]}
         attrs["map_words"] = GROUP_HELP
         pk = packs.summary()
         if pk["installed"] or pk["refused"]:          # who each map pack is licensed to, and any refused
