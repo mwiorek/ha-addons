@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.26
+- **The card's snow cells hold.** A tapped cell (in the rotation, with snow, off) now stays as tapped: the card reads the rotation text, which changes at once, instead of waiting for the add-on to look again; 0.5.25 could drop the snowflake back to a tick.
+- **No more stale card after an update.** At start the add-on sets the card's dashboard resource to `/local/atlas-frame-card.js?v=<card version>`, so browsers and the phone app load the new card by themselves (dashboards in YAML mode: by hand). The log says what it did. The card shows its version in small print at the bottom.
+
 ## 0.5.25
 - **Snow per map on the maps card.** Each cell now has three states, tap by tap: off, in the rotation, in the rotation **with snow** (an ice-white cell with a snowflake). It replaces 0.5.24's single Snow switch, which a narrow screen could hide, and the separate *Snow* column is gone. In the rotation text a `*` after a letter marks it: `R1:BP*T`. The old snow ids (`R1S`) and `+S` still work when typed.
 - The dashboard card's resource is best added as `/local/atlas-frame-card.js?v=0.5.25`: raising the number after an update makes the browser load the new card.

@@ -589,6 +589,10 @@ def main():
     note = install_card()
     if note:
         log(note)
+    if note and "not mapped" not in note and "could not" not in note and os.environ.get("SUPERVISOR_TOKEN"):
+        from .hass import card_resource     # the resource's ?v= follows the add-on's version: no stale cached card
+        import hashlib                      # the card's own hash: a new ?v= exactly when the card changed
+        log(card_resource(os.path.basename(CARD), hashlib.sha1(open(CARD, "rb").read()).hexdigest()[:8]))
     hass = Hass()
     try:
         cfg = hass.config()

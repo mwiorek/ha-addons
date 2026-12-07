@@ -6,7 +6,7 @@
 //   type: custom:atlas-frame-card
 //   entity: sensor.atlas_frame          # optional
 //   only_installed: false               # optional: start with places that have nothing installed hidden
-const VERSION = "0.5.25";
+const VERSION = "0.5.26";
 const SHORT = { B: "Map", P: "Pop.", T: "Temp.", L: "Live", S: "Snow", G: "Econ.", C: "GDP/p.", U: "Land", Z: "Clock" };
 
 class AtlasFrameCard extends HTMLElement {
@@ -31,8 +31,26 @@ class AtlasFrameCard extends HTMLElement {
   getCardSize() { return 9; }
   static getStubConfig() { return { entity: "sensor.atlas_frame" }; }
 
+  _fromText(st) {                 // the maps the rotation text names, read here (it changes the moment a cell is
+    const mx = st.attributes.maps_matrix, helper = mx && this._hass.states[mx.helper];   // tapped); null when it
+    if (!helper) return null;                                              // holds a word only the add-on can expand
+    const ids = new Set(mx.places.flatMap((p) => Object.values(p.cells).map((c) => c.map)));
+    const out = new Set();
+    for (const raw of helper.state.split(/[,\s]+/)) {
+      const w = raw.toUpperCase().replace(/[+-]S$/, "");
+      if (!w || w === "+S") continue;
+      if (w.startsWith("-")) return null;
+      const [place, letters] = w.split(":");
+      if (letters === undefined) { if (!ids.has(w) && !(st.attributes.maps || []).includes(w)) return null; out.add(w); continue; }
+      const row = mx.places.find((p) => p.id === place);
+      if (!row) return null;
+      for (const l of letters.replace(/\*/g, "")) { if (!row.cells[l]) return null; out.add(row.cells[l].map); }
+    }
+    return out;
+  }
+
   _chosen(st) {
-    const now = new Set(st.attributes.maps || []);
+    const now = this._fromText(st) || new Set(st.attributes.maps || []);
     if (this._pending) {
       const same = this._pending.size === now.size && [...this._pending].every((m) => now.has(m));
       if (same || Date.now() - this._pendingAt > 15000) this._pending = null;
@@ -92,6 +110,7 @@ class AtlasFrameCard extends HTMLElement {
         <tbody>${body}</tbody>
       </table></div>
       ${extra.length ? `<div class="note">Also in the rotation, not in the matrix: ${extra.join(", ")}</div>` : ""}
+      <div class="ver">card ${VERSION}</div>
       <div class="legend">
         <span><i class="cell on have">${CHECK}</i> in the rotation</span>
         ${sl ? `<span><i class="cell on snow have">${FLAKE}</i> with snow (tap again)</span>` : ""}
@@ -132,13 +151,26 @@ class AtlasFrameCard extends HTMLElement {
     if (m) m.textContent = text;
   }
 
-  _snowy(st) {                    // the maps shown with snow, or the cells just tapped here (until the sensor agrees)
-    const sl = st.attributes.snow_layer;
-    const now = new Set(sl && Array.isArray(sl.on) ? sl.on : []);
-    if (this._flakes && Date.now() - this._pendingAt < 15000 &&
-        !(this._flakes.size === now.size && [...this._flakes].every((m) => now.has(m)))) return new Set(this._flakes);
+  _snowy(st) {                    // the maps with snow: the add-on's word for it, and the rotation text itself
+    const sl = st.attributes.snow_layer;            // (the helper changes the moment a cell is tapped; the sensor
+    const out = new Set(sl && Array.isArray(sl.on) ? sl.on : []);   // only at the add-on's next look)
+    const mx = st.attributes.maps_matrix, helper = mx && this._hass.states[mx.helper];
+    if (helper && mx) {
+      const said = new Set();
+      for (const w of helper.state.split(/[,\s]+/)) {
+        const [place, letters] = w.toUpperCase().split(":");
+        const row = letters !== undefined && mx.places.find((p) => p.id === place);
+        if (!row) continue;
+        for (let i = 1; i < letters.length; i++)
+          if (letters[i] === "*" && row.cells[letters[i - 1]]) said.add(row.cells[letters[i - 1]].map);
+      }
+      for (const p of mx.places) for (const c of Object.values(p.cells))      // a cell in a row: the text decides
+        if (helper.state.toUpperCase().split(/[,\s]+/).some((w) => w.startsWith(p.id + ":"))) out.delete(c.map);
+      said.forEach((m) => out.add(m));
+    }
+    if (this._flakes && Date.now() - this._pendingAt < 15000) return new Set(this._flakes);   // just tapped here
     this._flakes = null;
-    return now;
+    return out;
   }
 
   _write(next, mx, extra, flakes) {
@@ -185,6 +217,7 @@ const STYLE = `<style>
   .cell svg { width: 18px; height: 18px; fill: currentColor; }
   .cell.on.have { background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .cell.on.missing { border: 2px solid var(--warning-color, #c77700); color: var(--warning-color, #c77700); }
+  .ver { font-size: .7em; color: var(--secondary-text-color); opacity: .6; text-align: right; margin-top: 4px; }
   .cell.on.snow.have { background: #e8f3fc; color: #1f6fb2; border: 2px solid #8cc4ef; }
   .cell.off.have { border: 2px solid var(--secondary-text-color); opacity: .7; }
   .cell.off.missing { border: 2px dashed var(--divider-color, #8886); }

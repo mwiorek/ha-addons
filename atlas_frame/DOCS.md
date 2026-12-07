@@ -298,8 +298,8 @@ places that have nothing installed.
 
 1. The add-on puts the card in Home Assistant's `www` folder when it starts (`/local/atlas-frame-card.js`).
 2. Once: **Settings, Dashboards, ⋮, Resources, Add resource**: URL `/local/atlas-frame-card.js?v=0.5.25`, type
-   *JavaScript module*. Reload the browser. After an update, raise the `?v=` number to the new version (or
-   reset the phone app's frontend cache) so the browser loads the new card.
+   *JavaScript module*. Reload the browser. After that the add-on keeps the `?v=` up to date itself, so browsers load each
+   new card (the card shows its version at the bottom); with dashboards in YAML mode raise it by hand.
 3. Add the card to a dashboard (it is listed as *Atlas Frame maps*), or in YAML:
 ```yaml
 type: custom:atlas-frame-card
