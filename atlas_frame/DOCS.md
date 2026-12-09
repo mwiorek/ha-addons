@@ -167,7 +167,9 @@ for less than 10 seconds, so a short time with many years runs a little longer t
 moves on to the next map. Pressing *next* during a series skips the rest of it.
 
 One year alone also works: `R1H1658` is Europe in 1658, shown for the full minutes. Day and night follow the sun as on
-every other map, but the night plates carry no city lights: today's lights do not belong on another age's map; with the language set to Swedish
+every other map. By night the lights are those an earlier age might have shown from orbit, an approximation drawn
+from today's: none before gas lighting (up to 1809), a faint glow over the largest cities in 1871, the big cities
+in 1923, towns joining them by 1949, today's from 1991; with the language set to Swedish
 the plates are in Swedish (*Europa vid Kalmarunionen*, *Svenska stormakten efter freden i Roskilde*). The pack's files
 are named by year: `R1H1658_4k.png`, `R1H1658N_4k.png`, `R1H1658_sv_4k.png`, `R1H1658N_sv_4k.png`,
 `places/R1H1658.json`, `places/R1H1658_sv.json`, `grids/R1H1658.npz`. `sensor.atlas_frame` shows the series on the wall
