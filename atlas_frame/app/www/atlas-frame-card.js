@@ -6,8 +6,8 @@
 //   type: custom:atlas-frame-card
 //   entity: sensor.atlas_frame          # optional
 //   only_installed: false               # optional: start with places that have nothing installed hidden
-const VERSION = "0.5.26";
-const SHORT = { B: "Map", P: "Pop.", T: "Temp.", L: "Live", S: "Snow", G: "Econ.", C: "GDP/p.", U: "Land", Z: "Clock" };
+const VERSION = "0.5.27";
+const SHORT = { B: "Map", P: "Pop.", T: "Temp.", L: "Live", S: "Snow", G: "Econ.", C: "GDP/p.", U: "Land", Z: "Clock", H: "History" };
 
 class AtlasFrameCard extends HTMLElement {
   setConfig(config) {

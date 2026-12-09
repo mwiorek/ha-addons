@@ -17,7 +17,7 @@ import time
 import traceback
 from datetime import datetime, timezone
 
-from . import clockmap, files, lang, layers, legend, outputs, packs, places, render, sources
+from . import clockmap, files, lang, layers, legend, outputs, packs, places, render, series, sources
 
 DATA = os.environ.get("ATLAS_DATA", "/data")
 TICK = 5                    # seconds between looks at the controls
@@ -49,6 +49,9 @@ ALL_MAPS += [r + "S" for r in SNOW_REGIONS]
 # themselves can be named too
 NAMES.update(clockmap.NAMES)
 ALL_MAPS += list(clockmap.VARIANTS)
+# the historical atlases (artmode/series.py): R1H, R7H in the rotation show every installed year within the map's time
+NAMES.update(series.NAMES)
+ALL_MAPS += list(series.SERIES)
 
 # words for sets of maps in the helper, so the rotation need not spell out every id: `world,regions,-R11`
 _REGIONS = [m for m in DEFAULT_MAPS if m.startswith("R")]
@@ -61,11 +64,13 @@ GROUPS = {
     "SNOW": ["W1S"] + [r + "S" for r in SNOW_REGIONS],
     "GDP": ["W1G", "W1C"],                       # the two economic Worlds: output per area, GDP per person
     "CLOCK": [clockmap.AUTO],
+    "HISTORY": list(series.SERIES),              # Europe and Scandinavia through history, year by year
 }
 GROUPS["ALL"] = [m for m in ALL_MAPS if m not in clockmap.VARIANTS]
 GROUP_HELP = {"all": "every map (the clock as W1Z)", "installed": "every map whose files are installed now",
               "<place>:<versions>": "a row of the matrix, e.g. R7:BPT (B the map, P population, T temperature, "
-                                    "L temperature now, S snow and ice now, G economic output, C GDP per person, U land cover, Z clock)",
+                                    "L temperature now, S snow and ice now, G economic output, C GDP per person, U land cover, Z clock, "
+                                    "H history)",
               "pack:<id>": "the maps of an installed map pack", "-<id or word>": "leave those out",
               **{k.lower(): ", ".join(v) for k, v in GROUPS.items() if k != "ALL"}}
 
@@ -73,7 +78,7 @@ GROUP_HELP = {"all": "every map (the clock as W1Z)", "installed": "every map who
 # one column per version, written `W1:BL R7:BPT` (W1 and W1L; R7, R7P and R7T); B is the map itself
 PLACES = ["W1"] + _REGIONS
 VERSIONS = {"B": "Map", "P": "Population", "T": "Temperature", "L": "Temperature now", "S": "Snow now", "G": "Economic output",
-            "C": "GDP per person", "U": "Land cover", "Z": "Clock"}
+            "C": "GDP per person", "U": "Land cover", "Z": "Clock", "H": "History"}
 
 
 def cell(place, version):
@@ -105,7 +110,7 @@ def expand(text, available, pack_maps=None, snow=None):
     packs_up = {k.upper(): v for k, v in (pack_maps or {}).items()}
 
     def one(word):
-        if word in ALL_MAPS:
+        if word in ALL_MAPS or series.series_of(word):          # a history year on its own: R1H1658
             return [word]
         if ":" in word and not word.startswith("PACK:"):
             return _row(word)
@@ -115,7 +120,8 @@ def expand(text, available, pack_maps=None, snow=None):
             return [m for m in GROUPS["ALL"]
                     if (clockmap.available(available) if m == clockmap.AUTO else available(m))]
         if word.startswith("PACK:") and word[5:] in packs_up:
-            ids = [m for m in packs_up[word[5:]] if m in ALL_MAPS]
+            ids = [series.series_of(m) or m for m in packs_up[word[5:]]]           # a history year: its series
+            ids = [m for m in dict.fromkeys(ids) if m in ALL_MAPS]
             return [clockmap.AUTO if m in clockmap.VARIANTS else m for m in ids]   # the clock as one entry
         return None
 
@@ -148,7 +154,7 @@ def expand(text, available, pack_maps=None, snow=None):
             drop.update(ids)
         else:
             maps += [m for m in dict.fromkeys(ids) if m not in maps]
-            if (word in ALL_MAPS or ":" in word and not word.startswith("PACK:")) and not out:
+            if (word in ALL_MAPS or series.series_of(word) or ":" in word and not word.startswith("PACK:")) and not out:
                 named += [m for m in ids if m not in named]
     return [m for m in maps if m not in drop], [m for m in named if m not in drop], unknown
 
@@ -241,8 +247,14 @@ class Service:
 
     def have(self, map_id):
         if map_id not in self._have:
-            self._have[map_id] = files.available(map_id)
+            self._have[map_id] = (bool(series.frames(map_id, files.available)) if series.is_series(map_id)
+                                  else files.available(map_id))
         return self._have[map_id]
+
+    def interval(self, c):
+        """Seconds between pushes: the minutes per map, shared by the years of a series on the wall now."""
+        n = self.store.d.get("frames_n", 1)
+        return series.seconds(c.minutes, n) if n > 1 else c.minutes * 60
 
     # ---- reading the world ----
     def controls(self):
@@ -297,7 +309,7 @@ class Service:
             why = "next map"
         elif self.seen_key is not None and c.key() != self.seen_key:
             why = "controls changed"
-        elif now - self.last_push >= c.minutes * 60:
+        elif now - self.last_push >= self.interval(c):
             why = "time"
         self.seen_next, self.seen_key = c.next, c.key()
         if why and now >= self.retry_at:
@@ -320,9 +332,23 @@ class Service:
         self._have.clear()                  # a fresh look at the files on every push
         c = self.controls() if "INSTALLED" in c.raw[H_MAPS].upper() else c
         rotation = self.installed(c)
-        s.d["index"] = (s.d["index"] + 1) % len(rotation)
+        before = (s.d["index"], s.d.get("frame", 0), s.d.get("frames_n", 1))
+        cur = rotation[s.d["index"] % len(rotation)] if 0 <= s.d["index"] else None
+        if (why == "time" and cur is not None and series.is_series(cur) and cur == s.d.get("series")
+                and s.d.get("frame", 0) + 1 < len(series.frames(cur, files.available))):
+            s.d["frame"] = s.d.get("frame", 0) + 1          # the series' next year, same turn in the rotation
+        else:
+            s.d["index"] = (s.d["index"] + 1) % len(rotation)
+            s.d["frame"] = 0
         t = datetime.fromtimestamp(now, timezone.utc)
-        map_id = clockmap.resolve(rotation[s.d["index"]], t, self.opt.get("clock_version"), files.available)
+        entry = rotation[s.d["index"]]
+        if series.is_series(entry):                         # a historical atlas: this turn's year
+            years = series.frames(entry, files.available)
+            s.d.update(series=entry, frames_n=len(years))
+            map_id = years[min(s.d["frame"], len(years) - 1)]
+        else:
+            s.d.update(series=None, frames_n=1)
+            map_id = clockmap.resolve(entry, t, self.opt.get("clock_version"), files.available)
         files.reset()
         try:
             data, lay, notes = self.data_for(map_id, c)
@@ -364,6 +390,8 @@ class Service:
                 self.frame.select(cid)
                 self.cleanup(keep=cid)
             self.last_push, self.retry_at = now, 0
+            self.status.update(series=({"id": entry, "year": map_id[len(entry):], "of": s.d["frames_n"],
+                                        "seconds": round(self.interval(c), 1)} if series.is_series(entry) else None))
             self.status.update(map_id=map_id, pushed_at=t.isoformat(timespec="seconds"),
                                error="; ".join(failed) or None, notes=notes or None,
                                files_from={k: v for k, v in source.items() if v})
@@ -378,7 +406,7 @@ class Service:
             log(f"{map_id} {NAMES[map_id]} ({c.mode}, {why}) {sizes} to {', '.join(where)}")
             self.announce(map_id, c, t, written, cid)
         except Exception as e:
-            s.d["index"] = (s.d["index"] - 1) % len(rotation)  # the same map again next time
+            s.d["index"], s.d["frame"], s.d["frames_n"] = before   # the same map again next time
             self.retry_at = now + RETRY
             self.status.update(error=f"{e.__class__.__name__}: {e}")
             log(f"push failed: {e}\n{traceback.format_exc(limit=3)}")
@@ -456,6 +484,11 @@ class Service:
                 left.append(cid)
         self.store.d["uploaded"] = left
 
+    def pack_of(self, m):
+        """The installed pack that carries a map (for a series: one of its years)."""
+        ids = set(series.all_frames(m)) if series.is_series(m) else {m}
+        return next((pid for pid, i in sorted(packs.INSTALLED.items()) if ids & set(i["licence"].get("maps", []))), "?")
+
     def catalog(self):
         """Every map id the helper takes: {id: "name · where from"}, where from being built in, the pack that
         carries it, or not installed."""
@@ -467,8 +500,7 @@ class Service:
                 return "not installed"
             if files.built_in(m):
                 return "built in"
-            return "pack " + next((pid for pid, i in sorted(packs.INSTALLED.items())
-                                   if m in i["licence"].get("maps", [])), "?")
+            return "pack " + self.pack_of(m)
         return {m: f"{NAMES[m]} · {where(m)}" for m in ALL_MAPS}
 
     def matrix(self):
@@ -479,8 +511,7 @@ class Service:
                 return "installed" if clockmap.available(self.have) else "not installed"
             if not self.have(m):
                 return "not installed"
-            return "built in" if files.built_in(m) else "pack " + next(
-                (pid for pid, i in sorted(packs.INSTALLED.items()) if m in i["licence"].get("maps", [])), "?")
+            return "built in" if files.built_in(m) else "pack " + self.pack_of(m)
         rows = [{"id": p, "name": NAMES[p],
                  "cells": {v: {"map": m, "status": status(m)} for v in VERSIONS if v != "S" and (m := cell(p, v))}}
                 for p in PLACES]
@@ -505,7 +536,7 @@ class Service:
         if pk["installed"] or pk["refused"]:          # who each map pack is licensed to, and any refused
             attrs["map_packs"] = pk
         if self.last_push > 0:
-            attrs["next_push_at"] = datetime.fromtimestamp(self.last_push + c.minutes * 60, timezone.utc) \
+            attrs["next_push_at"] = datetime.fromtimestamp(self.last_push + self.interval(c), timezone.utc) \
                 .isoformat(timespec="seconds")
         snapshot = (state, json.dumps(attrs, sort_keys=True, default=str))
         if snapshot != getattr(self, "_reported", None):

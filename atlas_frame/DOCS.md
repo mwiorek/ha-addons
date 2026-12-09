@@ -156,6 +156,26 @@ Delete the file to remove the pack; replace it to update it. A pack whose licenc
 or whose files were changed, is not installed and is listed under `map_packs: refused` with the reason.
 A map that is not built into the add-on is shown only while an installed pack's licence covers it.
 
+### Through history
+
+Two map series show the same land under the borders and names of other years: **Europe through history** (`R1H`:
+1397, 1617, 1658, 1721, 1809, 1871, 1923, 1949, 1991, 1993, 2008) and **Scandinavia through history** (`R7H`: 1397,
+1617, 1658, 1721, 1809, 1923, 1949, 1991). They are not built in; they come as a map pack. In the rotation a series
+counts as **one map**: when its turn comes the add-on shows every year in order, oldest first, and shares the minutes
+per map between them. Two minutes over Europe's eleven years is about 11 seconds a year; the add-on never shows a year
+for less than 10 seconds, so a short time with many years runs a little longer than the minutes. Then the rotation
+moves on to the next map. Pressing *next* during a series skips the rest of it.
+
+One year alone also works: `R1H1658` is Europe in 1658, shown for the full minutes. Day and night follow the sun as on
+every other map (by night the lights of today's cities, dimmed on the older plates); with the language set to Swedish
+the plates are in Swedish (*Europa vid Kalmarunionen*, *Svenska stormakten efter freden i Roskilde*). The pack's files
+are named by year: `R1H1658_4k.png`, `R1H1658N_4k.png`, `R1H1658_sv_4k.png`, `R1H1658N_sv_4k.png`,
+`places/R1H1658.json`, `places/R1H1658_sv.json`, `grids/R1H1658.npz`. `sensor.atlas_frame` shows the series on the wall
+under `series` (its id, the year, how many years and the seconds per year).
+
+The borders are drawn from Natural Earth's modern states and provinces, cut by hand where history differs, and, outside
+the Nordic lands, from historical-basemaps (A. Ourednik, GPL-3.0): a picture of each age, not a surveyor's line.
+
 ## Other screens
 Every push also writes the picture (3840 x 2160) to each path in the option `output_files`, the
 Frame or not. The extension picks the encoding:
@@ -243,6 +263,7 @@ in any case; ids and words can be mixed, and the rotation keeps the order they c
 | `population`, `temperature`, `live` | That form of The World and of every region (W1P, R1P … R17P) |
 | `snow` | W1S and R1S to R17S, snow and ice now |
 | `clock` | W1Z |
+| `history` | R1H and R7H, Europe and Scandinavia through history (above) |
 | `pack:<id>` | The maps of an installed map pack (its id is under `map_packs`) |
 | `-<id or word>` | Leave those out, wherever they are in the list: `regions,-R11` |
 | `<place>:<versions>` | A row of the matrix, as the maps card writes it: `R7:BPT` is R7, R7P and R7T (see The maps card) |
@@ -291,13 +312,13 @@ entities:
 ### The maps card
 A card for choosing the maps without typing ids: a matrix with a row per place (The World, R1 to R17) and a
 column per version (the map itself, population, temperature, temperature now, economic output,
-land cover, clock). Each cell has three states, tap by tap: off, in the rotation, in the rotation with the snow layer
+land cover, clock, history). Each cell has three states, tap by tap: off, in the rotation, in the rotation with the snow layer
 (a snowflake, on maps that can show it), and shows whether that map is installed; a row's or column's heading turns the
 whole row or column on or off, so live temperature can be on for The World alone. *Only installed* hides the
 places that have nothing installed.
 
 1. The add-on puts the card in Home Assistant's `www` folder when it starts (`/local/atlas-frame-card.js`).
-2. Once: **Settings, Dashboards, ⋮, Resources, Add resource**: URL `/local/atlas-frame-card.js?v=0.5.25`, type
+2. Once: **Settings, Dashboards, ⋮, Resources, Add resource**: URL `/local/atlas-frame-card.js?v=0.5.27`, type
    *JavaScript module*. Reload the browser. After that the add-on keeps the `?v=` up to date itself, so browsers load each
    new card (the card shows its version at the bottom); with dashboards in YAML mode raise it by hand.
 3. Add the card to a dashboard (it is listed as *Atlas Frame maps*), or in YAML:
@@ -307,7 +328,7 @@ type: custom:atlas-frame-card
 It writes the rotation to `input_text.atlas_frame_maps` as matrix rows, e.g. `W1:BL R7:BPT` (W1 and W1L; R7,
 R7P and R7T), so the helpers package must be installed. Rows can be typed by hand too: `B` the map, `P`
 population, `T` temperature, `L` temperature now, `S` snow and ice now, `G` economic output, `U` land cover,
-`Z` clock. Maps chosen
+`Z` clock, `H` through history (`R1:BH` is R1 and the R1H series). Maps chosen
 another way that have no cell (W1ZW, say) are kept when the card saves.
 
 ## Data on the map
