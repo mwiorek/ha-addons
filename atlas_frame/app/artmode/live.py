@@ -478,7 +478,8 @@ def _local_snow_pictures(map_id, grid, load, chart, info):
             fresh, land = getattr(grid, "fresh", None), getattr(grid, "land", None)
             sn, ic = snow1km.cover_grid(win, lon, lat, grid.ok, km, fresh)
             wkm = float(meta(map_id).get("winter_km", snow1km.WINTER_KM))       # the county: 6 km
-            w = snow1km.winter(sn, land, km, wkm) if land is not None else None
+            w = (snow1km.winter(sn, land, km, wkm, float(meta(map_id).get("winter_floor", 1e-3)))
+                 if land is not None else None)
             full = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F")
                                         .resize(size, Image.BILINEAR))[..., None]
             cover = (full(sn), full(ic), None if w is None else full(w))

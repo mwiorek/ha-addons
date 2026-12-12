@@ -151,9 +151,11 @@ def cover_grid(chart, lon, lat, ok, km_cell, fresh=None):
     return snow * ok, np.where(lk, ice_f, ice_s) * ok
 
 
-def winter(snow, land, km_cell, km=WINTER_KM):
+def winter(snow, land, km_cell, km=WINTER_KM, floor=1e-3):
     """0..1 per grid cell: how snowy the land round it is (the snow share of the land within `km`, gaussian), the
     weight of winter water: open water darkens by it (city_regional.winter_water), so no snow keeps the light water
     and patchy snow darkens only the water beside it."""
     land = np.asarray(land, np.float32)
-    return np.clip(blur(snow * land, km / km_cell) / np.maximum(blur(land, km / km_cell), 1e-3), 0, 1)
+    # floor: the land share below which the weight fades with the land (open sea far from any shore stays light: the
+    # county sheet, 0.12); the city sheets' water is all near land (1e-3: the share alone)
+    return np.clip(blur(snow * land, km / km_cell) / np.maximum(blur(land, km / km_cell), floor), 0, 1)
