@@ -84,15 +84,30 @@ def _grid_of(map_id, shown):
         return Grid(shown)
 
 
+def _angle(a, b):
+    """Angle (radians) between two unit vectors, from their chord: exact for the tiny angles of a city map's cells,
+    where acos of the dot product rounds to nought."""
+    d = np.asarray(a, np.float64) - np.asarray(b, np.float64)
+    return 2.0 * math.asin(min(1.0, math.sqrt(float((d * d).sum())) / 2.0))
+
+
 class Grid:
     def __init__(self, map_id):
         z = _load_grid(map_id)
-        self.v = z["v"].astype(np.float32) / 32767       # 3 x GH x GW
+        files_ = getattr(z, "files", ())
+        if "lon" in files_:                          # a local map: its points as lon/lat (int16 is ~200 m, its cells
+            la, lo = np.radians(z["lat"].astype(np.float64)), np.radians(z["lon"].astype(np.float64))   # ~60 m)
+            self.v = np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+        else:
+            self.v = z["v"].astype(np.float32) / 32767   # 3 x GH x GW
         self.ok = z["ok"]
         self.gh, self.gw = self.ok.shape
+        # a local map's grid also holds its land and fresh-water shares (0..255): its 1 km snow and winter water
+        self.land = z["land"].astype(np.float32) / 255 if "land" in files_ else None
+        self.fresh = z["fresh"].astype(np.float32) / 255 if "fresh" in files_ else None
         # angle between neighbouring cells across the middle: how close a point must be to count as on the map
         c = self.v[:, self.gh // 2, self.gw // 2 - 1:self.gw // 2 + 1]
-        self.cell = math.acos(min(1.0, float((c[:, 0] * c[:, 1]).sum())))
+        self.cell = _angle(c[:, 0], c[:, 1])
         m = self.v[:, self.gh // 2, self.gw // 2]                 # the map's centre: where its sky is seen from
         self.centre = (math.degrees(math.asin(max(-1.0, min(1.0, float(m[2]))))),
                        math.degrees(math.atan2(float(m[1]), float(m[0]))))
@@ -105,7 +120,7 @@ class Grid:
         for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
             jj, ii = j + dj, i + di
             if 0 <= jj < self.gh and 0 <= ii < self.gw:
-                worst = max(worst, math.acos(min(1.0, float((c * self.v[:, jj, ii]).sum()))))
+                worst = max(worst, _angle(c, self.v[:, jj, ii]))
         return worst
 
     def weight(self, s):
@@ -366,6 +381,8 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
     shows as it is. A snow map's id (R1S) with no calibration of its own is its map with the snow layer on."""
     LAYER_ERRORS.clear()
     from . import live, stack
+    if snow and stack.snow_twin(map_id):        # a local map with its snow on: its live snow map (L1 -> L1S)
+        map_id, snow = stack.snow_twin(map_id), False
     shown, forced = stack.resolve(map_id)
     grid = Grid(map_id) if shown == map_id else _grid_of(map_id, shown)
     s = ephem.sun_vec(t)

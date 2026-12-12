@@ -45,6 +45,24 @@ SNOW_REGIONS = [m for m in DEFAULT_MAPS if m.startswith("R")]
 for _r in SNOW_REGIONS:
     NAMES[_r + "S"] = f"{NAMES[_r]} (snow and ice now)"
 ALL_MAPS += [r + "S" for r in SNOW_REGIONS]
+# the local maps, L (user 2026-12-12): city and county sheets in the regional style, from map packs only. Each is its
+# map, its population form where it has one (L1P) and the day's snow and ice on either, live (artmode/live.py on the
+# 1 km chart: L1S, L1PS). No temperature forms: a temperature field is flat over a city. In the card's matrix the
+# snow is a cell state, as for the regions (`L1:B*P`): a map with its snow on shows as its live snow twin (render.py).
+LOCAL = {"L1": "Stockholm city", "L2": "Årsta", "L3": "Stockholms län"}
+LOCAL_FORMS = {"L1": "P", "L2": "", "L3": "P"}          # Årsta has no population form
+_LOCAL_IDS = []
+for _l, _n in LOCAL.items():
+    NAMES[_l] = _n
+    _LOCAL_IDS.append(_l)
+    if "P" in LOCAL_FORMS[_l]:
+        NAMES[_l + "P"] = f"{_n} (population)"
+        _LOCAL_IDS.append(_l + "P")
+for _m in list(_LOCAL_IDS):
+    NAMES[_m + "S"] = (f"{NAMES[_m]} (snow and ice now)" if _m in LOCAL else
+                       f"{LOCAL[_m[:-1]]} (population, snow and ice now)")
+ALL_MAPS += _LOCAL_IDS + [m + "S" for m in _LOCAL_IDS]
+DEFAULT_MAPS += list(LOCAL)
 # The World (clock): W1Z in the rotation shows the version for today's clocks (artmode/clockmap.py); the versions
 # themselves can be named too
 NAMES.update(clockmap.NAMES)
@@ -65,7 +83,10 @@ GROUPS = {
     "GDP": ["W1G", "W1C"],                       # the two economic Worlds: output per area, GDP per person
     "CLOCK": [clockmap.AUTO],
     "HISTORY": list(series.SERIES),              # Europe and Scandinavia through history, year by year
+    "LOCAL": list(LOCAL) + [m for m in _LOCAL_IDS if m not in LOCAL],   # Stockholm city, Årsta, Stockholms län
 }
+GROUPS["SNOW"] += [m + "S" for m in _LOCAL_IDS]
+GROUPS["POPULATION"] += [m for m in _LOCAL_IDS if m.endswith("P")]
 GROUPS["ALL"] = [m for m in ALL_MAPS if m not in clockmap.VARIANTS]
 GROUP_HELP = {"all": "every map (the clock as W1Z)", "installed": "every map whose files are installed now",
               "<place>:<versions>": "a row of the matrix, e.g. R7:BPT (B the map, P population, T temperature, "
@@ -76,7 +97,7 @@ GROUP_HELP = {"all": "every map (the clock as W1Z)", "installed": "every map who
 
 # the rotation as a matrix, for the dashboard card (ha-addon/atlas_frame/www/atlas-frame-card.js): one row per place,
 # one column per version, written `W1:BL R7:BPT` (W1 and W1L; R7, R7P and R7T); B is the map itself
-PLACES = ["W1"] + _REGIONS
+PLACES = ["W1"] + _REGIONS + list(LOCAL)
 VERSIONS = {"B": "Map", "P": "Population", "T": "Temperature", "L": "Temperature now", "S": "Snow now", "G": "Economic output",
             "C": "GDP per person", "U": "Land cover", "Z": "Clock", "H": "History"}
 
@@ -397,7 +418,9 @@ class Service:
                                files_from={k: v for k, v in source.items() if v})
             from . import live, stack
             shown, forced = stack.resolve(map_id)
-            if live.is_live(map_id) or ((c.snow(map_id) or forced) and stack.has_snow(shown)):
+            if c.snow(map_id) and stack.snow_twin(map_id):           # a local map shown as its live snow twin
+                self.status["live"] = live.status(stack.snow_twin(map_id))
+            elif live.is_live(map_id) or ((c.snow(map_id) or forced) and stack.has_snow(shown)):
                 self.status["live"] = live.status(map_id if live.is_live(map_id) else shown)   # colours / snow: from where, and when
             else:
                 self.status.pop("live", None)
@@ -528,9 +551,9 @@ class Service:
                                      "map_words")
         attrs["maps_catalog"] = self.catalog()
         attrs["maps_matrix"] = self.matrix()
-        from .stack import has_snow, resolve        # the card's snow switch: whether it is on, and which maps take it
+        from .stack import has_snow, resolve, snow_twin   # the card's snow switch: whether it is on, and which maps take it
         attrs["snow_layer"] = {"all": c.snow_all, "on": [m for m in c.maps if c.snow(m)],
-                               "can": [m for m in c.maps if has_snow(resolve(m)[0])]}
+                               "can": [m for m in c.maps if has_snow(resolve(m)[0]) or snow_twin(m)]}
         attrs["map_words"] = GROUP_HELP
         pk = packs.summary()
         if pk["installed"] or pk["refused"]:          # who each map pack is licensed to, and any refused
