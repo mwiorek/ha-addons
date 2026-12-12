@@ -60,6 +60,16 @@ def has_snow(map_id):
             and _find(f"{m.get('family', m['labels'])}_landw_4k") is not None)
 
 
+def snow_twin(map_id):
+    """A map's live snow map, when the map takes no snow layer itself but `<id>S` is live and installed (the local
+    maps: L1 -> L1S, L1P -> L1PS); else None. The card's snow state on such a map shows the twin."""
+    from . import files, live
+    twin = map_id + "S"
+    if map_id.endswith("S") or has_snow(map_id) or not live.is_live(twin):
+        return None
+    return twin if files.available(twin) else None
+
+
 def resolve(map_id):
     """(the map to draw, snow forced on): a snow map's id (R1S, W1S) with no calibration of its own (live.json) but
     its political map stacked with a snow sheet is that map with the snow layer on; any other id is itself."""

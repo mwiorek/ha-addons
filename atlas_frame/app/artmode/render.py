@@ -90,6 +90,10 @@ class Grid:
         self.v = z["v"].astype(np.float32) / 32767       # 3 x GH x GW
         self.ok = z["ok"]
         self.gh, self.gw = self.ok.shape
+        # a local map's grid also holds its land and fresh-water shares (0..255): its 1 km snow and winter water
+        files_ = getattr(z, "files", ())
+        self.land = z["land"].astype(np.float32) / 255 if "land" in files_ else None
+        self.fresh = z["fresh"].astype(np.float32) / 255 if "fresh" in files_ else None
         # angle between neighbouring cells across the middle: how close a point must be to count as on the map
         c = self.v[:, self.gh // 2, self.gw // 2 - 1:self.gw // 2 + 1]
         self.cell = math.acos(min(1.0, float((c[:, 0] * c[:, 1]).sum())))
@@ -366,6 +370,8 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
     shows as it is. A snow map's id (R1S) with no calibration of its own is its map with the snow layer on."""
     LAYER_ERRORS.clear()
     from . import live, stack
+    if snow and stack.snow_twin(map_id):        # a local map with its snow on: its live snow map (L1 -> L1S)
+        map_id, snow = stack.snow_twin(map_id), False
     shown, forced = stack.resolve(map_id)
     grid = Grid(map_id) if shown == map_id else _grid_of(map_id, shown)
     s = ephem.sun_vec(t)

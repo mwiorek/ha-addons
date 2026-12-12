@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.28
+- **Local maps (L series), in a map pack:** Stockholm city (`L1`, with its population map `L1P`), Årsta (`L2`) and Stockholms län (`L3`, `L3P`), each by day and by night. They show once their pack is installed. The rotation word `local` and a row per place on the maps card put them in.
+- **Live snow at 1 km on the local maps.** The snow state on a local map's cell shows the day's snow and ice from the 1 km snow chart (NOAA IMS), fetched for the region alone every 3 hours. Lakes and the sea freeze apart. Open water turns dark winter water only where the shores round it are snowy, so a snowless day keeps the light water and patchy snow darkens only the water beside it.
+
 ## 0.5.27
 - **Through history.** Two new map series, in a map pack: Europe (`R1H`, eleven years from the Kalmar Union in 1397 to Kosovo in 2008) and Scandinavia (`R7H`, eight years from 1397 to 1991), the same land under the borders and names of each age, by day and by night (with the lights each age might have shown from orbit: none before gas lighting, then the largest cities first, an approximation drawn from today's), in English and Swedish. A series takes one turn in the rotation and shows all its years within that turn's minutes: 2 minutes over ten years is 12 seconds a year (never less than 10 seconds). *Next* skips the rest of the series. The rotation word `history` and a *History* column on the maps card put them in; `sensor.atlas_frame` shows the year on the wall under `series`. A single year works too (`R1H1658`).
 ## 0.5.26

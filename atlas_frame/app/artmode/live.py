@@ -77,6 +77,8 @@ def source_key(m):
     """One name per data source and grid, so every live map on it shares a fetch (and its stored copy)."""
     s = m["source"]
     if is_snow(m):
+        if s.get("kind") == "ims1km":               # the local maps: the 1 km chart round their own region
+            return "ims1km_" + "_".join(str(int(v)) for v in s["box"])
         return "ims"
     return "gfs" if "ncep_global" in s["url"] else "src" + str(abs(hash((s["url"], s["land"], s["sea"]))) % 10 ** 8)
 
@@ -226,6 +228,24 @@ def fetch_gmasi(now, have=None):
     return gmasi.parse(_get(best[1])), best[0]
 
 
+def fetch_snow1km(now, have=None, box=None):
+    """({"cls": window classes, "box": box}, day start s) of the newest 1 km IMS chart newer than `have`, only the
+    cells of box = (c0, r0, c1, r1) kept (artmode/snow1km.py: about 2.9 MB fetched, streamed, a few KB kept)."""
+    from . import snow1km
+    for back in range(SNOW_BACK_DAYS + 1):
+        day = _day0(now) - back * 86400
+        if have is not None and day <= have:
+            return None
+        try:
+            raw = _get(snow1km.url(day))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:                        # not out yet: the day before
+                continue
+            raise
+        return {"cls": snow1km.window(raw, tuple(box)), "box": np.asarray(box, np.int64)}, day
+    return None
+
+
 FETCHERS = {"ims": (fetch_snow, "IMS"), "gmasi": (fetch_gmasi, "GMASI")}
 # the snow layer on a stacked map (artmode/stack.py): no live.json of its own, so the snow maps' timing and source
 # (live_build.py SNOW_REFRESH_S, SNOW_STALE_S); the same chart and store as every snow map
@@ -273,6 +293,9 @@ def snow_field(map_id, now=None, src="ims"):
     st = STATE.setdefault(key, {"tried": 0.0, "error": None, "fetched": 0.0, "valid": None})
     path = _store_path(key)
     fetcher, label = FETCHERS[src]
+    if key.startswith("ims1km"):                     # a local map: the 1 km chart, its region's window
+        box = m["source"]["box"]
+        fetcher, label = (lambda now_, have: fetch_snow1km(now_, have, box)), "IMS 1 km"
     if st["valid"] is None and os.path.exists(path):         # after a restart: the chart fetched before
         try:
             with np.load(path) as z:
@@ -289,17 +312,17 @@ def snow_field(map_id, now=None, src="ims"):
                 chart, day = got
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 np.savez_compressed(path, valid=day, fetched=now, **chart)
-                SNOW_CHART[src] = dict(chart, day=day)
+                SNOW_CHART[key] = dict(chart, day=day)
                 st["valid"] = day
                 print(f"live {map_id}: {label} snow chart of {time.strftime('%Y-%m-%d', time.gmtime(day))}", flush=True)
         except Exception as e:
             st["error"] = f"{e.__class__.__name__}: {e}"[:200]
             print(f"live {map_id}: {label} snow chart fetch failed, {st['error']}", flush=True)
-    held = SNOW_CHART.get(src) or {}
+    held = SNOW_CHART.get(key) or {}
     if st["valid"] is not None and now - st["valid"] <= m["stale_s"]:
         if held.get("day") != st["valid"] and os.path.exists(path):
             with np.load(path) as z:
-                held = SNOW_CHART[src] = {k: z[k] for k in z.files if k not in ("valid", "fetched")}
+                held = SNOW_CHART[key] = {k: z[k] for k in z.files if k not in ("valid", "fetched")}
                 held["day"] = float(z["valid"])
         if held.get("day") == st["valid"]:
             return held, {"source": "live", "valid": st["valid"], "note": st["error"]}
@@ -381,6 +404,8 @@ def snow_pictures(map_id, grid, load, now=None):
     there. A hemisphere with no chart shows no snow; the stamp says which."""
     from .layers import FONTS
     north, info = snow_field(map_id, now)
+    if SOURCE_OF.get(map_id, "").startswith("ims1km"):
+        return _local_snow_pictures(map_id, grid, load, north, info)
     south, info_s = (snow_field(map_id, now, "gmasi") if reaches_south(grid)
                      else (None, None))
     key = (info["source"], info["valid"]) + ((info_s["source"], info_s["valid"]) if info_s else ())
@@ -421,6 +446,69 @@ def snow_pictures(map_id, grid, load, now=None):
     print(f"live {map_id}: pictures rebuilt ({info['source']}"
           f"{', south ' + info_s['source'] if info_s else ''}) in {time.time() - t0:.1f}s", flush=True)
     return CACHE[map_id]["pics"]
+
+
+def _local_snow_pictures(map_id, grid, load, chart, info):
+    """(day, night) of a local snow map (L1S, L1PS ...: the city and county sheets, artmode/service.py LOCAL) on the
+    1 km chart: the cover smoothed on the map's own grid (snow1km.cover_grid; lakes and sea iced apart by the grid's
+    fresh-water share), and by day the winter water, open water darkened by the snow on its shores (snow1km.winter,
+    the grid's land share), from the calibration's third sheet <id>_w_4k (live_build.py, form "combined" + "winter"):
+
+        picture = C11 + x (C22 - C11) + W (1 - ice) (CW - C11)
+
+    with x the snow (land) and ice (water) mixed by landw, as every snow map. No chart: the map as it is."""
+    from . import snow1km
+    key = ("1km", info["source"], info["valid"])
+    hit = CACHE.get(map_id)
+    if hit and hit["key"] == key:
+        return hit["pics"]
+    t0 = time.time()
+    stamp = _snow_stamp(info, "IMS 1 km")
+    pics, cover, areas = [], None, {}
+    for theme, stem in (("day", map_id), ("night", map_id + "N")):
+        c11 = load(f"{stem}_4k")
+        size = (c11.shape[1], c11.shape[0])
+        if chart is None:
+            pics.append(np.ascontiguousarray(c11[..., :3]))
+            continue
+        if cover is None:
+            win = snow1km.Window(chart["cls"], tuple(int(v) for v in chart["box"]))
+            lon, lat = _lonlat(grid)
+            km = grid.cell * 6371.0
+            fresh, land = getattr(grid, "fresh", None), getattr(grid, "land", None)
+            sn, ic = snow1km.cover_grid(win, lon, lat, grid.ok, km, fresh)
+            w = snow1km.winter(sn, land if land is not None else np.ones_like(sn), km) if land is not None else None
+            full = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F")
+                                        .resize(size, Image.BILINEAR))[..., None]
+            cover = (full(sn), full(ic), None if w is None else full(w))
+            a_snow, a_ice, a_land = win.areas_km2()
+            areas.update(snow_km2=round(a_snow), ice_km2=round(a_ice), snow_share=round(a_snow / max(a_land, 1), 3))
+        landw = load(f"{map_id}_landw_4k")
+        img = rebuild_combined(c11, load(f"{stem}_k_4k"), landw, 0.0, 1.0, cover[0], cover[1])
+        if cover[2] is not None and theme == "day":
+            try:
+                cw = load(f"{stem}_w_4k")
+            except (FileNotFoundError, OSError):
+                cw = None                                # a calibration without the winter sheet: none drawn
+            if cw is not None:
+                img = _winter(img, c11, cw, cover[1], cover[2])
+        pics.append(img)
+    CACHE[map_id] = {"key": key, "pics": tuple(pics), "info": dict(info, stamp=stamp, seconds=round(time.time() - t0, 2),
+                                                                      **areas)}
+    print(f"live {map_id}: pictures rebuilt ({info['source']}, 1 km) in {time.time() - t0:.1f}s", flush=True)
+    return CACHE[map_id]["pics"]
+
+
+def _winter(img, c11, cw, ice, w, rows=270):
+    """img plus the winter water: W (1 - ice) (CW - C11), by bands of rows. CW differs from C11 only over water (by
+    the water's share already), so no land share enters: along a coast it would only add the shore line's noise."""
+    out = np.empty(img.shape, np.uint8)
+    for y in range(0, img.shape[0], rows):
+        sl = slice(y, y + rows)
+        k = w[sl] * (1 - ice[sl])
+        d = cw[sl, :, :3].astype(np.float32) - c11[sl, :, :3]
+        out[sl] = np.clip(img[sl].astype(np.float32) + k * d + 0.5, 0, 255)
+    return out
 
 
 def _fill(a):
