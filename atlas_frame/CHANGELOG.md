@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.29
+- **Göteborg in the local maps (map pack):** Göteborg city (`L4`, with its population map `L4P`) and Västra Götaland (`L5`, `L5P`, Göteborg's county from Lysekil to Kungsbacka and the Kattegat to Vättern), at the same scales as Stockholm city and Stockholms län, by day and by night, with live 1 km snow. They show once their pack is installed; `local` and the maps card include them.
+
 ## 0.5.28
 - **Local maps (L series), in a map pack:** Stockholm city (`L1`, with its population map `L1P`), Årsta (`L2`) and Stockholms län (`L3`, `L3P`), each by day and by night. They show once their pack is installed. The rotation word `local` and a row per place on the maps card put them in.
 - **Live snow at 1 km on the local maps.** The snow state on a local map's cell shows the day's snow and ice from the 1 km snow chart (NOAA IMS), fetched for the region alone every 3 hours. Lakes and the sea freeze apart. Open water turns dark winter water only where the shores round it are snowy, so a snowless day keeps the light water and patchy snow darkens only the water beside it.
