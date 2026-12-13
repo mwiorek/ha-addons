@@ -180,8 +180,9 @@ the Nordic lands, from historical-basemaps (A. Ourednik, GPL-3.0): a picture of 
 
 ### Local maps
 
-Three city and county sheets, not built in, come as a map pack: **Stockholm city** (`L1`, and `L1P` its population),
-**Årsta** (`L2`) and **Stockholms län** (`L3`, `L3P`), in Swedish, by day and by night with the street lights. The
+City and county sheets, not built in, come as a map pack: **Stockholm city** (`L1`, and `L1P` its population),
+**Årsta** (`L2`), **Stockholms län** (`L3`, `L3P`), **Göteborg city** (`L4`, `L4P`) and **Västra Götaland** (`L5`,
+`L5P`, Göteborg's county at the Stockholms län scale), in Swedish, by day and by night with the street lights. The
 rotation word `local` puts them all in; the maps card has a row for each.
 
 Their snow state (the snowflake on the card, `L1*` in a row, or `L1S` as an id) shows the day's snow and ice from the
@@ -257,7 +258,7 @@ takes a picture: a notification, a wall tablet, an upload.
 Map ids: W1 The World, W1P The World (population), W1T The World (temperature), W1L The World (temperature now), W1G The World (economic output), W1C The World (GDP per person), W1U The World (land cover, not built in), W1Z The World (clock, not built in: today's version of W1ZW, W1ZS, W1ZM), R1 Europe, R2 Asia, R3 Africa, R4 North America, R5 South America,
 R6 Oceania, R7 Scandinavia, R8 Northern Africa, R9 The Middle East, R10 East Asia, R11 United
 States, R12 Southern Europe, R13 Southern Africa, R14 Indian Subcontinent, R15 British Isles,
-R16 Central America, R17 The Balkans; L1 Stockholm city, L2 Årsta, L3 Stockholms län (local maps, not built in). Each region also comes as population (`P`), temperature (`T`) and temperature
+R16 Central America, R17 The Balkans; L1 Stockholm city, L2 Årsta, L3 Stockholms län, L4 Göteborg city, L5 Västra Götaland (local maps, not built in). Each region also comes as population (`P`), temperature (`T`) and temperature
 now (`L`), e.g. `R7P` Scandinavia (population), when installed. W1S The World (snow and ice now, not
 built in) and each region's snow form (`S`, R1S to R17S, e.g. `R7S` Scandinavia (snow and ice now)) show the day's
 snow and ice, when installed. `maps_catalog` on `sensor.atlas_frame`
