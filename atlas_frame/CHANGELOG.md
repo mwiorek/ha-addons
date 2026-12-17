@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.30
+- **Central Africa (R18)** in the map list, the rotation words (`regions`, `population`, `temperature`, `live`, `snow`) and the card: Cameroon and Gabon to the Horn of Africa, Chad and Sudan to Zambia, with Lake Victoria and the Great Lakes whole (Northern Africa, R8, and Southern Africa, R13, each cut them). It comes by day and by night, as population, temperature and temperature now, and with the snow layer, in English and Swedish, and shows once its map pack is installed.
+- **Northern Africa (R8) panned west** (from a new pack): less of the Arabian Peninsula now that Central Africa holds the Horn; its flags move to the open Atlantic.
+
 ## 0.5.29
 - **Göteborg in the local maps (map pack):** Göteborg city (`L4`, with its population map `L4P`) and Västra Götaland (`L5`, `L5P`, Göteborg's county from Lysekil to Kungsbacka and the Kattegat to Vättern), at the same scales as Stockholm city and Stockholms län, by day and by night, with live 1 km snow. They show once their pack is installed; `local` and the maps card include them.
 
