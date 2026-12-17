@@ -26,20 +26,20 @@ RETRY = 60                  # seconds before trying again after a failed push
 
 MODES = {"Follow the sun": "follow", "Home light": "home", "Hold day": "day", "Hold dark": "night"}
 ALL_MAPS = ["W1", "W1P", "W1T", "W1L", "W1S", "W1G", "W1C", "W1U", "W1Z", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12",
-            "R13", "R14", "R15", "R16", "R17"]
+            "R13", "R14", "R15", "R16", "R17", "R18"]
 DEFAULT_MAPS = list(ALL_MAPS)          # the rotation when the helper names none; the forms below join only by name
 NAMES = {"W1": "The World", "W1P": "The World (population)", "W1T": "The World (temperature)", "W1L": "The World (temperature now)", "W1S": "The World (snow and ice now)", "W1G": "The World (economic output)", "W1C": "The World (GDP per person)", "W1U": "The World (land cover)", "R1": "Europe", "R2": "Asia", "R3": "Africa", "R4": "North America",
          "R5": "South America", "R6": "Oceania", "R7": "Scandinavia", "R8": "Northern Africa",
          "R9": "The Middle East", "R10": "East Asia", "R11": "United States", "R12": "Southern Europe",
          "R13": "Southern Africa", "R14": "Indian Subcontinent", "R15": "British Isles",
-         "R16": "Central America", "R17": "The Balkans"}
+         "R16": "Central America", "R17": "The Balkans", "R18": "Central Africa"}
 # side-loaded forms of a map: <id>P (population), <id>T (temperature), <id>L (temperature now)
 FORMS = {"P": "population", "T": "temperature", "L": "temperature now"}
 for _r in [m for m in ALL_MAPS if m.startswith("R")]:
     for _f, _what in FORMS.items():
         NAMES[_r + _f] = f"{NAMES[_r]} ({_what})"
 ALL_MAPS += [m + f for m in ALL_MAPS if m.startswith("R") for f in FORMS]
-# snow and ice now, laid over the political map (artmode/live.py, NOAA IMS): every region (R1S ... R17S), each shown
+# snow and ice now, laid over the political map (artmode/live.py, NOAA IMS): every region (R1S ... R18S), each shown
 # once its files are installed; south of the equator nothing (the chart is the Northern Hemisphere's)
 SNOW_REGIONS = [m for m in DEFAULT_MAPS if m.startswith("R")]
 for _r in SNOW_REGIONS:
