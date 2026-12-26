@@ -1,7 +1,8 @@
 """Per map, the places data can be shown at: the map's own labelled cities, largest first, with their
 dot and label box in 4K pixels. Built once with the repo (needs geo.py); read at run time as JSON.
 
-    python -m artmode.places            # all 17 maps -> artmode/places/<id>.json
+    python -m artmode.places            # all 17 maps -> artmode/places/<id>.json (from the label editor's locked
+                                        # layout where the map has a finished editor map, datamaps.locked_layout)
 
 Each file: {"map": id, "places": [{"name", "lat", "lon", "pop", "dot": [x, y],
 "box": [x, y, w, h]}], "boxes": [[x, y, w, h], ...]} where `boxes` are the ink boxes of every
@@ -169,6 +170,8 @@ def load(map_id, folder=None):
 
 if __name__ == "__main__":
     import daynight
+    import datamaps
     for i in sys.argv[1:] or [s[0] for s in daynight.SLIDES]:
-        path, n = build(i)
+        lp = datamaps.locked_layout(i)          # a finished editor map: the names it is shown with (user 2026-12-17)
+        path, n = build(i, locked=os.path.join(REPO, lp) if lp else None)
         print(f"{i:4s} {n:2d} places")
