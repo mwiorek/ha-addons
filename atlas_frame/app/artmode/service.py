@@ -49,8 +49,10 @@ ALL_MAPS += [r + "S" for r in SNOW_REGIONS]
 # map, its population form where it has one (L1P) and the day's snow and ice on either, live (artmode/live.py on the
 # 1 km chart: L1S, L1PS). No temperature forms: a temperature field is flat over a city. In the card's matrix the
 # snow is a cell state, as for the regions (`L1:B*P`): a map with its snow on shows as its live snow twin (render.py).
-LOCAL = {"L1": "Stockholm city", "L2": "Årsta", "L3": "Stockholms län", "L4": "Göteborg city", "L5": "Västra Götaland"}
-LOCAL_FORMS = {"L1": "P", "L2": "", "L3": "P", "L4": "P", "L5": "P"}     # Årsta has no population form
+LOCAL = {"L1": "Stockholm city", "L2": "Årsta", "L3": "Stockholms län", "L4": "Göteborg city", "L5": "Västra Götaland",
+         "L6": "London city", "L7": "Paris city", "L8": "Copenhagen city", "L9": "Berlin city", "L10": "Barcelona city"}
+LOCAL_FORMS = {"L1": "P", "L2": "", "L3": "P", "L4": "P", "L5": "P",     # Årsta has no population form,
+               "L6": "", "L7": "", "L8": "", "L9": "", "L10": ""}       # nor the cities abroad (SCB's data is Sweden's)
 _LOCAL_IDS = []
 for _l, _n in LOCAL.items():
     NAMES[_l] = _n
@@ -83,7 +85,7 @@ GROUPS = {
     "GDP": ["W1G", "W1C"],                       # the two economic Worlds: output per area, GDP per person
     "CLOCK": [clockmap.AUTO],
     "HISTORY": list(series.SERIES),              # Europe and Scandinavia through history, year by year
-    "LOCAL": list(LOCAL) + [m for m in _LOCAL_IDS if m not in LOCAL],   # Stockholm, Årsta, the län; Göteborg, its län
+    "LOCAL": list(LOCAL) + [m for m in _LOCAL_IDS if m not in LOCAL],   # Stockholm, Årsta, the län; Göteborg, its län; the cities abroad
 }
 GROUPS["SNOW"] += [m + "S" for m in _LOCAL_IDS]
 GROUPS["POPULATION"] += [m for m in _LOCAL_IDS if m.endswith("P")]

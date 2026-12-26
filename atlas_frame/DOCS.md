@@ -185,8 +185,12 @@ City and county sheets, not built in, come as a map pack: **Stockholm city** (`L
 `L5P`, Göteborg's county at the Stockholms län scale), in Swedish, by day and by night with the street lights. The
 rotation word `local` puts them all in; the maps card has a row for each.
 
+Five cities abroad follow at Stockholm city's scale (28 x 16 km), so they compare: **London** (`L6`), **Paris** (`L7`),
+**Copenhagen** (`L8`), **Berlin** (`L9`) and **Barcelona** (`L10`), each divided into its own boroughs, arrondissements,
+bydele, Ortsteile or districts by their borders on one land colour, with its metro by its own mark. They have the snow state but no population map.
+
 Their snow state (the snowflake on the card, `L1*` in a row, or `L1S` as an id) shows the day's snow and ice from the
-1 km snow chart (NOAA IMS), fetched for the Stockholm region alone every 3 hours and kept 7 days. Lakes and the sea
+1 km snow chart (NOAA IMS), fetched for the map's own region alone every 3 hours and kept 7 days. Lakes and the sea
 freeze apart; open water turns dark winter water only where the shores round it are snowy, so a snowless day keeps
 the light water and patchy snow darkens only the water beside it.
 
@@ -258,7 +262,7 @@ takes a picture: a notification, a wall tablet, an upload.
 Map ids: W1 The World, W1P The World (population), W1T The World (temperature), W1L The World (temperature now), W1G The World (economic output), W1C The World (GDP per person), W1U The World (land cover, not built in), W1Z The World (clock, not built in: today's version of W1ZW, W1ZS, W1ZM), R1 Europe, R2 Asia, R3 Africa, R4 North America, R5 South America,
 R6 Oceania, R7 Scandinavia, R8 Northern Africa, R9 The Middle East, R10 East Asia, R11 United
 States, R12 Southern Europe, R13 Southern Africa, R14 Indian Subcontinent, R15 British Isles,
-R16 Central America, R17 The Balkans, R18 Central Africa; L1 Stockholm city, L2 Årsta, L3 Stockholms län, L4 Göteborg city, L5 Västra Götaland (local maps, not built in). Each region also comes as population (`P`), temperature (`T`) and temperature
+R16 Central America, R17 The Balkans, R18 Central Africa; L1 Stockholm city, L2 Årsta, L3 Stockholms län, L4 Göteborg city, L5 Västra Götaland, L6 London city, L7 Paris city, L8 Copenhagen city, L9 Berlin city, L10 Barcelona city (local maps, not built in). Each region also comes as population (`P`), temperature (`T`) and temperature
 now (`L`), e.g. `R7P` Scandinavia (population), when installed. W1S The World (snow and ice now, not
 built in) and each region's snow form (`S`, R1S to R18S, e.g. `R7S` Scandinavia (snow and ice now)) show the day's
 snow and ice, when installed. `maps_catalog` on `sensor.atlas_frame`

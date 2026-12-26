@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.31
+- **Five cities abroad in the local maps (map pack):** London (`L6`), Paris (`L7`), Copenhagen (`L8`), Berlin (`L9`) and Barcelona (`L10`), at Stockholm city's scale, by day and by night, one land colour with each city's own boroughs, arrondissements, bydele, Ortsteile or districts drawn by their borders and named at one size, with its metro, and with live 1 km snow. They show once their pack is installed; `local` and the maps card include them.
+- **Stockholm city (`L1`) and Göteborg city (`L4`) in the same style** (from a new pack): one land colour, their stadsdelsområden, stadsområden and kommuner drawn by their borders, and one type size per kind of name, by day, by night and in the snow. Their population maps (`L1P`, `L4P`) take the same names.
+
 ## 0.5.30
 - **Central Africa (R18)** in the map list, the rotation words (`regions`, `population`, `temperature`, `live`, `snow`) and the card: Cameroon and Gabon to the Horn of Africa, Chad and Sudan to Zambia, with Lake Victoria and the Great Lakes whole (Northern Africa, R8, and Southern Africa, R13, each cut them). It comes by day and by night, as population, temperature and temperature now, and with the snow layer, in English and Swedish, and shows once its map pack is installed.
 - **Northern Africa (R8) panned west** (from a new pack): less of the Arabian Peninsula now that Central Africa holds the Horn; its flags move to the open Atlantic.
