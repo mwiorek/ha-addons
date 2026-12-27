@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.32
+- **Four new detail maps (map pack):** the Iberian Peninsula (`R19`, with the Azores, the Canary Islands and Madeira as insets), France (`R20`), Germany (`R21`) and the Alps (`R22`, Nice to Vienna, with 55 peaks and 81 ski resorts). Regions are drawn as border lines and named. By day and by night, in English and Swedish, with the snow layer; each shows once its map pack is installed, and is in the map list, the rotation words and the maps card.
+- **The World's names** are the label editor's newest placements on the map, population, temperature, economic output and GDP-per-person versions, in English and Swedish.
+
 ## 0.5.31
 - **Five cities abroad in the local maps (map pack):** London (`L6`), Paris (`L7`), Copenhagen (`L8`), Berlin (`L9`) and Barcelona (`L10`), at Stockholm city's scale, by day and by night, one land colour with each city's own boroughs, arrondissements, bydele, Ortsteile or districts drawn by their borders and named at one size, with its metro, and with live 1 km snow. They show once their pack is installed; `local` and the maps card include them.
 - **Stockholm city (`L1`) and Göteborg city (`L4`) in the same style** (from a new pack): one land colour, their stadsdelsområden, stadsområden and kommuner drawn by their borders, and one type size per kind of name, by day, by night and in the snow. Their population maps (`L1P`, `L4P`) take the same names.
