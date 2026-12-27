@@ -156,6 +156,13 @@ Delete the file to remove the pack; replace it to update it. A pack whose licenc
 or whose files were changed, is not installed and is listed under `map_packs: refused` with the reason.
 A map that is not built into the add-on is shown only while an installed pack's licence covers it.
 
+**More than one pack with the same map: the newest wins.** When two installed packs both carry a map, the add-on
+takes that map from the pack whose licence was issued last (its date, then the higher licence number: L0048 over
+L0012), whatever the files are called; you need not remove the old pack first. All of a map's files (pictures,
+names, grid, live data, layers) come from that one pack, never some from an older one. A map built into the add-on
+(the Worlds) always comes from the add-on, so an old pack's World never hides the names an add-on update brings.
+Your maps folder and *my maps* still come before any pack.
+
 ### Through history
 
 Two map series show the same land under the borders and names of other years: **Europe through history** (`R1H`:

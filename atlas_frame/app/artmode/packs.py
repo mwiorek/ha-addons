@@ -181,9 +181,32 @@ def scan(force=False, keys=None):
     return {k: v["stamp"] for k, v in INSTALLED.items()} != before
 
 
-def folders():
-    """[(source, folder)] of the installed packs, for files.folders."""
-    return [("pack " + pid, info["dir"]) for pid, info in sorted(INSTALLED.items())]
+def _age(item):
+    """Sort key of an installed pack, oldest first: the licence's issue date (ISO, so it sorts as text), then its
+    number (L0047 > L0012: issued later the same day), then the pack id, so the order never depends on a dict."""
+    pid, info = item
+    lic = info["licence"]
+    num = re.fullmatch(r"L(\d+)", str(lic.get("licence_id", "")))
+    return str(lic.get("issued") or ""), int(num.group(1)) if num else -1, pid
+
+
+def newest_first():
+    """[(pack id, info)] of the installed packs, the most recently issued licence first."""
+    return sorted(INSTALLED.items(), key=_age, reverse=True)
+
+
+def holder(map_id):
+    """The pack id of the newest installed pack whose licence lists `map_id`, or None."""
+    return next((pid for pid, i in newest_first() if map_id in i["licence"].get("maps", [])), None)
+
+
+def folders(map_id=None):
+    """[(source, folder)] of the installed packs to look in for a file of `map_id`, for files.folders. When a pack
+    lists the map, only the newest such pack: every file of a map comes from that one pack, never some from an older
+    one, and a pack that does not list the map supplies none of it. A file of no listed map (a label or land layer a
+    family shares under an id no pack lists): every pack, newest first."""
+    owner = holder(map_id) if map_id else None
+    return [("pack " + pid, info["dir"]) for pid, info in newest_first() if owner is None or pid == owner]
 
 
 def licensed(map_id):
