@@ -5,8 +5,11 @@
     my maps       the add-on's own config folder, /config/maps inside the add-on, which is
                   addon_configs/<…>_atlas_frame/maps on the Samba share: unzip a map pack there
     pack          an installed map pack (artmode/packs.py: a licensed .atlaspack dropped into
-                  /share/atlas_frame/packs, unpacked by the add-on into /data/packs)
-    template      the copies built into the add-on (only The World, W1, in the public build)
+                  /share/atlas_frame/packs, unpacked by the add-on into /data/packs). All of a map's
+                  files come from the newest pack whose licence lists the map (latest issue date, then
+                  highest licence number), never from an older pack or one that does not list it
+    template      the copies built into the add-on (only The World, W1, in the public build); a map
+                  built in is never taken from a pack
 
 A map that is not built in is shown only while an installed pack's licence covers it (`available`).
 
@@ -31,13 +34,32 @@ PICTURE_EXTS = (".png", ".jpg")     # lossless first
 PROBLEMS = []           # files skipped in the last render, and why
 
 
-def folders():
-    """[(source, folder)] of the side-loaded sources in use, in the order to try: the maps folder, my maps, then the
-    installed packs."""
+def owner(name):
+    """The map id a file belongs to: its name up to the first _ or . (R1P_sv_4k.png, places/R1P.json,
+    R1P.live.json -> R1P). A night layer's id (R1PN_ground_4k, R1N_labels_4k) is its map's when no pack lists and the
+    add-on does not carry the N id itself."""
+    from . import packs
+    base = os.path.basename(name)
+    mid = base[:min(i for i in (base.find("_"), base.find("."), len(base)) if i >= 0)]
+    if mid.endswith("N") and len(mid) > 1 and not (packs.holder(mid) or built_in(mid)) \
+            and (packs.holder(mid[:-1]) or built_in(mid[:-1])):
+        return mid[:-1]
+    return mid
+
+
+def folders(name=None):
+    """[(source, folder)] of the side-loaded sources to look in for file `name`, in the order to try: the maps
+    folder, my maps, then the installed packs (artmode/packs.py): for a map a pack lists, only the newest pack that
+    lists it. A map the add-on carries itself comes from the add-on, never from a pack (an older pack's World does
+    not hide the World an add-on update brings). Without a name: every pack, newest first."""
     if TEMPLATES_ONLY:
         return []
     from . import packs
-    return [(src, d) for src, d in (("maps folder", EXTERNAL), ("my maps", OWN)) if d] + packs.folders()
+    side = [(src, d) for src, d in (("maps folder", EXTERNAL), ("my maps", OWN)) if d]
+    mid = owner(name) if name else None
+    if mid and built_in(mid):
+        return side
+    return side + packs.folders(mid)
 
 
 def localized(name):
@@ -64,7 +86,7 @@ def candidates(sub, name, builtin_dir):
     local = sub == "places" or name.endswith(".live.json")
     out = []
     for n in _names(name, local):                      # the language first, in every source; then English
-        for src, d in folders() + [("template", None)]:
+        for src, d in folders(name) + [("template", None)]:
             out.append((src, os.path.join(builtin_dir, n) if d is None
                         else os.path.join(d, sub, n) if sub else os.path.join(d, n)))
     return out
@@ -75,7 +97,7 @@ def picture_candidates(stem, builtin_dir):
     English one in each; each .png before its .jpg."""
     out = []
     for n in _names(stem, True):
-        for src, d in folders() + [("template", builtin_dir)]:
+        for src, d in folders(stem) + [("template", builtin_dir)]:
             out += [(src, os.path.join(d, n + ext)) for ext in PICTURE_EXTS]
     return out
 

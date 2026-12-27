@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.33
+- **The newest map pack wins.** When two installed packs carry the same map, the add-on now takes it from the pack whose licence was issued last (its date, then its licence number), not from the pack whose name sorts first, so a new pack takes over without removing the old one. All of a map's files come from that one pack (a pack that does not list the map supplies none of it), and the built-in Worlds are never replaced by a pack's older copy, so 0.5.32's new World names show even with an old World pack installed. `maps_catalog` names the newest pack that carries a map.
+
 ## 0.5.32
 - **Four new detail maps (map pack):** the Iberian Peninsula (`R19`, with the Azores, the Canary Islands and Madeira as insets), France (`R20`), Germany (`R21`) and the Alps (`R22`, Nice to Vienna, with 55 peaks and 81 ski resorts). Regions are drawn as border lines and named. By day and by night, in English and Swedish, with the snow layer; each shows once its map pack is installed, and is in the map list, the rotation words and the maps card.
 - **The World's names** are the label editor's newest placements on the map, population, temperature, economic output and GDP-per-person versions, in English and Swedish.

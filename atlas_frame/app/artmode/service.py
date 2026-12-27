@@ -513,7 +513,7 @@ class Service:
     def pack_of(self, m):
         """The installed pack that carries a map (for a series: one of its years)."""
         ids = set(series.all_frames(m)) if series.is_series(m) else {m}
-        return next((pid for pid, i in sorted(packs.INSTALLED.items()) if ids & set(i["licence"].get("maps", []))), "?")
+        return next((pid for pid, i in packs.newest_first() if ids & set(i["licence"].get("maps", []))), "?")
 
     def catalog(self):
         """Every map id the helper takes: {id: "name · where from"}, where from being built in, the pack that
