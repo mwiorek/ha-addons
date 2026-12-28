@@ -89,7 +89,16 @@ chart; mountains show through the snow, and borders and names stay on top. IMS i
 fully automated, so the north stays with IMS. They keep
 the political maps' own panels and insets (the World's most populous nations, Europe's flags by day and largest cities by
 night) and carry no snow key; the chart's date and the day's snow and ice areas are on
-`sensor.atlas_frame`. With no chart for a hemisphere, or none for a week, the map shows no snow there. Each data map carries its
+`sensor.atlas_frame`. With no chart for a hemisphere, or none for a week, the map shows no snow there.
+
+**The Polar Regions** (`P1`, not built in: shown once its map pack is installed) puts the Arctic and Antarctica side by
+side and always carries the day's ice, whatever the snow switch says: one map for the whole year, with no month to choose.
+The title plate gives the charts' date, and two fine lines show how far the sea ice reached at its greatest and least that
+year. Each pole stands under its own sun, so in December the Arctic lies in the polar night while the midnight sun is on
+Antarctica, and in June the other way round; the paper round the two discs takes the light at home. If no new chart can be
+fetched the last one stays, with its own date.
+
+Each data map carries its
 own legend in the bottom-left box. **The World (land cover)** (W1U: forest, cropland, pasture, towns
 and desert, blended where they share the ground) is known to the add-on but not shipped with it: it
 joins the rotation once its files are installed beside the add-on. **The World (clock)** (W1Z: how far
@@ -266,7 +275,7 @@ takes a picture: a notification, a wall tablet, an upload.
 | `input_boolean.atlas_frame_weather` | Temperature and wind at each map's cities (first draft look) |
 | `input_boolean.atlas_frame_home_readings` | Your own sensors at home, where home is on the map |
 
-Map ids: W1 The World, W1P The World (population), W1T The World (temperature), W1L The World (temperature now), W1G The World (economic output), W1C The World (GDP per person), W1U The World (land cover, not built in), W1Z The World (clock, not built in: today's version of W1ZW, W1ZS, W1ZM), R1 Europe, R2 Asia, R3 Africa, R4 North America, R5 South America,
+Map ids: P1 The Polar Regions (snow and ice now, not built in), W1 The World, W1P The World (population), W1T The World (temperature), W1L The World (temperature now), W1G The World (economic output), W1C The World (GDP per person), W1U The World (land cover, not built in), W1Z The World (clock, not built in: today's version of W1ZW, W1ZS, W1ZM), R1 Europe, R2 Asia, R3 Africa, R4 North America, R5 South America,
 R6 Oceania, R7 Scandinavia, R8 Northern Africa, R9 The Middle East, R10 East Asia, R11 United
 States, R12 Southern Europe, R13 Southern Africa, R14 Indian Subcontinent, R15 British Isles,
 R16 Central America, R17 The Balkans, R18 Central Africa, R19 Iberian Peninsula, R20 France, R21 Germany, R22 The Alps; L1 Stockholm city, L2 Årsta, L3 Stockholms län, L4 Göteborg city, L5 Västra Götaland, L6 London city, L7 Paris city, L8 Copenhagen city, L9 Berlin city, L10 Barcelona city (local maps, not built in). Each region also comes as population (`P`), temperature (`T`) and temperature
@@ -286,7 +295,8 @@ in any case; ids and words can be mixed, and the rotation keeps the order they c
 | `gdp` | W1G and W1C, the two economic Worlds |
 | `regions` | R1 to R22 |
 | `population`, `temperature`, `live` | That form of The World and of every region (W1P, R1P … R22P) |
-| `snow` | W1S and R1S to R22S, snow and ice now |
+| `polar` | P1, both poles with the day's ice |
+| `snow` | W1S, P1 and R1S to R22S, snow and ice now |
 | `clock` | W1Z |
 | `history` | R1H and R7H, Europe and Scandinavia through history (above) |
 | `pack:<id>` | The maps of an installed map pack (its id is under `map_packs`) |
@@ -298,7 +308,7 @@ and key as separate files) can show the day's NOAA snow and ice on top of any ve
 population, temperature. On a data map the snow lies under the data, so the cities of the population map stay on top
 of the snow. On the maps card each cell has three states: tap once for in the rotation, again for **with snow** (a snowflake), again for off; the card writes a `*` after the letter (`R1:BP*T`: Europe's population with snow). `+S` on its own in the rotation, or `input_boolean.atlas_frame_snow`, turns it on for every such map; `+S` after an id or word turns it on for
 those maps whatever the switch says, `-S` off: `R1P+S`, `R7:BP+S`, `population+S`, `R1-S`. A map without a snow
-layer shows as it is. W1S and R1S to R22S still work: where a pack has no snow map of its own for them, they are
+layer shows as it is; The Polar Regions (`P1`) always has its snow and ice, so `-S` does nothing there. W1S and R1S to R22S still work: where a pack has no snow map of its own for them, they are
 their map with the snow layer on. Built in, The World (`W1`) and The World (population) (`W1P`) have it; the temperature-now maps (`L`) have no snow layer yet.
 
 **Fixing a name.** A map that comes as layers takes its names from one file per map, shared by all its versions
@@ -314,7 +324,7 @@ are reported under `maps_missing`. A word or id the add-on does not know is name
 `sensor.atlas_frame`: the map on the wall, with mode, when it was pushed, when the next is due,
 whether Art Mode is on, and the last error or note. After a push of W1L, `live` says where its
 colours came from (`live` or `climate`), the model time on its legend, when it last fetched, and the
-last fetch error; after W1S, a region's snow map (R1S to R22S) or any map with the snow layer on, `live` is `live` or `none` (no snow shown), with the chart's date
+last fetch error; after W1S, P1, a region's snow map (R1S to R22S) or any map with the snow layer on, `live` is `live` or `none` (no snow shown), with the chart's date
 (`stamp`: both charts' dates on a map that reaches the south), the snow and ice areas (`snow_km2`, `ice_km2`) and the
 snow's share of the northern land (`snow_share`); on a map that reaches south of the equator also `south` (`live` or
 `none`), the southern snow outside Antarctica and the southern sea ice (`south_snow_km2`, `south_ice_km2`, NOAA's own
@@ -335,7 +345,7 @@ entities:
 ```
 
 ### The maps card
-A card for choosing the maps without typing ids: a matrix with a row per place (The World, R1 to R22) and a
+A card for choosing the maps without typing ids: a matrix with a row per place (The World, The Polar Regions, R1 to R22) and a
 column per version (the map itself, population, temperature, temperature now, economic output,
 land cover, clock, history). Each cell has three states, tap by tap: off, in the rotation, in the rotation with the snow layer
 (a snowflake, on maps that can show it), and shows whether that map is installed; a row's or column's heading turns the

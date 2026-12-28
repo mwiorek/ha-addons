@@ -252,12 +252,25 @@ FETCHERS = {"ims": (fetch_snow, "IMS"), "gmasi": (fetch_gmasi, "GMASI")}
 SNOW_LAYER = {"kind": "snow", "source": {"kind": "ims"}, "refresh_s": 3 * 3600, "stale_s": 7 * 86400}
 
 
-def stacked_cover(map_id, grid, now=None):
+def charts_date(info):
+    """The day of the charts in a stacked map's picture, for its title: "27 December 2026"; both days when the north's
+    and the south's differ (the southern chart lands about half a day sooner)."""
+    n, s = info.get("valid"), info.get("south_valid")
+    days = list(dict.fromkeys(lang.long_date(d) for d in (n, s) if d))
+    if not days:
+        return lang.t("No ice chart yet")
+    if len(days) == 1:
+        return days[0]
+    return lang.t("Arctic {n} · Antarctic {s}", n=lang.long_date(n, with_year=False), s=lang.long_date(s))
+
+
+def stacked_cover(map_id, grid, now=None, keep=False):
     """((snow, ice) at 4K or (None, None), info) for a stacked map with the snow layer on; the sensor's figures are
-    kept for status() as a snow map's are. A hemisphere with no chart lays no snow there."""
+    kept for status() as a snow map's are. A hemisphere with no chart lays no snow there. keep: the newest chart is
+    used however old it is (the polar map, whose title says the day)."""
     size = (3840, 2160)
-    north, info = snow_field(map_id, now)
-    south, info_s = snow_field(map_id, now, "gmasi") if reaches_south(grid) else (None, None)
+    north, info = snow_field(map_id, now, keep=keep)
+    south, info_s = snow_field(map_id, now, "gmasi", keep=keep) if reaches_south(grid) else (None, None)
     stamp = _snow_stamp(info) if info_s is None else _snow_stamp(info) + " · " + _snow_stamp(info_s, "GMASI")
     areas = {}
     if info_s is not None:
@@ -282,9 +295,9 @@ def stacked_cover(map_id, grid, now=None):
     return cover, full
 
 
-def snow_field(map_id, now=None, src="ims"):
+def snow_field(map_id, now=None, src="ims", keep=False):
     """(chart {"cls", ...} or None, info) of source `src` to lay the snow by: the newest chart, looked for once it is
-    refresh_s since the last look; None when there is none, or the newest is older than stale_s (no snow drawn)."""
+    refresh_s since the last look; None when there is none, or the newest is older than stale_s (no snow drawn; keep: any age will do)."""
     now = time.time() if now is None else now
     m = meta(map_id) if is_live(map_id) else SNOW_LAYER     # a stacked map with its snow layer on (artmode/stack.py)
     key = src
@@ -319,7 +332,7 @@ def snow_field(map_id, now=None, src="ims"):
             st["error"] = f"{e.__class__.__name__}: {e}"[:200]
             print(f"live {map_id}: {label} snow chart fetch failed, {st['error']}", flush=True)
     held = SNOW_CHART.get(key) or {}
-    if st["valid"] is not None and now - st["valid"] <= m["stale_s"]:
+    if st["valid"] is not None and (keep or now - st["valid"] <= m["stale_s"]):
         if held.get("day") != st["valid"] and os.path.exists(path):
             with np.load(path) as z:
                 held = SNOW_CHART[key] = {k: z[k] for k in z.files if k not in ("valid", "fetched")}
@@ -334,6 +347,14 @@ def _lonlat(grid):
     return np.degrees(np.arctan2(v[1], v[0])), np.degrees(np.arcsin(np.clip(v[2], -1, 1)))
 
 
+def _lonlat_fine(grid, size):
+    """(lon, lat) of the polar pair at picture size `size`: its directions scaled up, then turned into angles. The
+    longitudes themselves cannot be scaled up there: they jump 360 degrees along the date line, across both discs."""
+    x, y, z = (np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize(size, Image.BILINEAR))
+               for a in grid.v)
+    return np.degrees(np.arctan2(y, x)), np.degrees(np.arctan2(z, np.hypot(x, y)))
+
+
 def reaches_south(grid):
     """Whether a map shows anything south of the equator (its southern chart is fetched only then)."""
     return bool(np.degrees(np.arcsin(np.clip(grid.v[2].min(), -1, 1))) < 1.0)
@@ -345,9 +366,14 @@ def _snow_cover(north, south, grid, size):
     (smooth: the projection), then the cover read there and scaled up. The two meet at the equator, each fading out
     over its two degrees."""
     from . import gmasi, snow
-    lon, lat = _lonlat(grid)
+    polar = getattr(grid, "discs", None) is not None
     half = (max(1, size[0] // 2), max(1, size[1] // 2))
     up = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize(half, Image.BILINEAR))
+    if polar:
+        lon, lat = _lonlat_fine(grid, half)
+        up = lambda a: a                                       # already at the half-size raster
+    else:
+        lon, lat = _lonlat(grid)
     wn = up(np.clip((lat + 1.0) / 2.0, 0, 1))
     sn = np.zeros((half[1], half[0]), np.float32)
     ic = np.zeros_like(sn)

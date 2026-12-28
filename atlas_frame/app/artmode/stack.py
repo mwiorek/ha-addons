@@ -8,7 +8,9 @@ snow layer is on, then the labels, then the map's own panel.
     <family>_labels_4k.png  RGBA   every name, one per family and theme (R1 and R1N): R1, R1P, R1T ... share it
     <id>_panel_4k.png       RGBA   this map's own title, key or flags, scale bar and frame
     <id>.stack.json                {"labels": "<family or id>", "family": "<family>"}: which labels layer the map
-                                   takes (its own when its key lies over the map, R7P), and whose land share
+                                   takes (its own when its key lies over the map, R7P), and whose land share.
+                                   "live": "ice" (P1): the day's snow and ice always lie in it, whatever the snow
+                                   switch says; "stamp": where and how the charts' date is written in its title
 
 The night map's files carry its N (R1PN_ground_4k, R1N_labels_4k). Every file may come in the add-on's language
 (R1_sv_labels_4k: files.localized), and from any source: a labels layer in "my maps" (editor/push_labels.py) takes
@@ -21,7 +23,7 @@ import os
 import time
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from . import files
 
@@ -60,6 +62,13 @@ def has_snow(map_id):
             and _find(f"{m.get('family', m['labels'])}_landw_4k") is not None)
 
 
+def always_snow(map_id):
+    """Whether the map is never drawn without the day's snow and ice (the polar map: without it the Arctic would be
+    open water all year)."""
+    m = meta(map_id)
+    return m is not None and m.get("live") == "ice" and has_snow(map_id)
+
+
 def snow_twin(map_id):
     """A map's live snow map, when the map takes no snow layer itself but `<id>S` is live and installed (the local
     maps: L1 -> L1S, L1P -> L1PS); else None. The card's snow state on such a map shows the twin."""
@@ -72,11 +81,12 @@ def snow_twin(map_id):
 
 def resolve(map_id):
     """(the map to draw, snow forced on): a snow map's id (R1S, W1S) with no calibration of its own (live.json) but
-    its political map stacked with a snow sheet is that map with the snow layer on; any other id is itself."""
+    its political map stacked with a snow sheet is that map with the snow layer on; a map that always carries its ice
+    (P1) is itself, snow on; any other id is itself."""
     from . import live
     if map_id.endswith("S") and not live.is_live(map_id) and has_snow(map_id[:-1]):
         return map_id[:-1], True
-    return map_id, False
+    return map_id, always_snow(map_id)
 
 
 def _load(stem, mode):
@@ -93,6 +103,14 @@ def _load(stem, mode):
     return im.convert(mode), os.path.getmtime(p)
 
 
+def _stamp(im, st, text, night, panel=""):
+    """The charts' date in the title plate, centred at st["at"][language of the panel file drawn] (4K px)."""
+    at = next((xy for lg, xy in st["at"].items() if f"_{lg}_panel" in panel), st["at"]["en"])
+    from .layers import FONTS
+    font = ImageFont.truetype(os.path.join(FONTS, st["font"]), int(st["px"]))
+    ImageDraw.Draw(im).text(tuple(at), text, font=font, fill=tuple(st["night" if night else "day"]), anchor="mm")
+
+
 def pictures(map_id, grid, snow=False, now=None):
     """(day, night) RGB arrays of a stacked map; with `snow`, the day's snow and ice in its ground."""
     from . import live
@@ -100,7 +118,7 @@ def pictures(map_id, grid, snow=False, now=None):
     fam, land = m["labels"], m.get("family", m["labels"])    # R7P: its own labels; the land share is the family's
     cover, info = None, None
     if snow:
-        cover, info = live.stacked_cover(map_id, grid, now)
+        cover, info = live.stacked_cover(map_id, grid, now, **({"keep": True} if m.get("live") == "ice" else {}))
     pics = []
     for night in (False, True):
         sid, lid = (map_id + "N", fam + "N") if night else (map_id, fam)
@@ -121,7 +139,10 @@ def pictures(map_id, grid, snow=False, now=None):
         im = Image.fromarray(np.ascontiguousarray(ground)).convert("RGBA")
         im.alpha_composite(_load(stems[1], "RGBA")[0])
         im.alpha_composite(_load(stems[2], "RGBA")[0])
-        pic = np.asarray(im.convert("RGB"))
+        im = im.convert("RGB")
+        if m.get("stamp") and info is not None:
+            _stamp(im, m["stamp"], live.charts_date(info), night, os.path.basename(_find(stems[2])[1]))
+        pic = np.asarray(im)
         CACHE[sid] = {"key": key, "pic": pic}
         print(f"stack {sid}: stacked{' with snow' if cover is not None else ''} in {time.time() - t0:.1f}s", flush=True)
         pics.append(pic)

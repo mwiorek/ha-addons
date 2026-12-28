@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.34
+- **The Polar Regions (`P1`, map pack):** the Arctic and Antarctica side by side, always with the day's snow and sea ice from the two NOAA charts. One map for the whole year: the ice moves, the map stays, and the title plate gives the charts' date. Two fine lines show the sea ice at its greatest and least that year.
+- **Each pole under its own sun.** Polar night over one disc and the midnight sun over the other, as it is that hour; the paper round them takes the light at home, and by night the ice is moonlit grey so the names stay readable. By day and by night, in English and Swedish.
+- It has its own row on the maps card and the rotation word `polar`; `all`, `installed` and `snow` include it. It shows once its map pack is installed.
+
 ## 0.5.33
 - **The newest map pack wins.** When two installed packs carry the same map, the add-on now takes it from the pack whose licence was issued last (its date, then its licence number), not from the pack whose name sorts first, so a new pack takes over without removing the old one. All of a map's files come from that one pack (a pack that does not list the map supplies none of it), and the built-in Worlds are never replaced by a pack's older copy, so 0.5.32's new World names show even with an old World pack installed. `maps_catalog` names the newest pack that carries a map.
 
