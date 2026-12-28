@@ -105,8 +105,10 @@ class Grid:
         # a local map's grid also holds its land and fresh-water shares (0..255): its 1 km snow and winter water
         self.land = z["land"].astype(np.float32) / 255 if "land" in files_ else None
         self.fresh = z["fresh"].astype(np.float32) / 255 if "fresh" in files_ else None
+        self.discs = z["discs"].astype(np.float64) if "discs" in files_ else None   # the polar pair (P1): its circles, 4K
         # angle between neighbouring cells across the middle: how close a point must be to count as on the map
-        c = self.v[:, self.gh // 2, self.gw // 2 - 1:self.gw // 2 + 1]
+        i0 = self.gw // 2 if self.discs is None else int(self.discs[0][0] * self.gw / W)     # its middle: a disc's
+        c = self.v[:, self.gh // 2, i0 - 1:i0 + 1]
         self.cell = _angle(c[:, 0], c[:, 1])
         m = self.v[:, self.gh // 2, self.gw // 2]                 # the map's centre: where its sky is seen from
         self.centre = (math.degrees(math.asin(max(-1.0, min(1.0, float(m[2]))))),
@@ -165,14 +167,26 @@ def _rgb(lab):
 _TW = _oklab(TWILIGHT[None])[0]
 
 
-def _lit(day, night, w):
+def _sheet(discs, y0, y1):
+    """The share of each 4K pixel of rows y0..y1 that lies on the sheet round the discs (1 off them, 0 on them)."""
+    yy, xx = np.mgrid[y0:y1, 0:W].astype(np.float32) + 0.5
+    out = np.ones(yy.shape, np.float32)
+    for cx, cy, r in discs:
+        out = np.minimum(out, np.clip(np.hypot(xx - cx, yy - cy) - r + 0.5, 0, 1))
+    return out
+
+
+def _lit(day, night, w, sheet=None):
     """day where w = 1, night where w = 0, and between them an OKLab blend with the dusk wash; w upscaled from the
-    grid to 4K, in strips."""
+    grid to 4K, in strips. sheet: (discs, day weight) of a map whose paper round its discs has a light of its own."""
     wimg = Image.fromarray(w.astype(np.float32), "F").resize((W, H), Image.BICUBIC)
     wbig = np.clip(np.asarray(wimg), 0, 1)
     out = np.empty((H, W, 3), np.uint8)
     for y in range(0, H, CHUNK):
         ws = wbig[y:y + CHUNK]
+        if sheet is not None:
+            off = _sheet(sheet[0], y, min(H, y + CHUNK))
+            ws = ws * (1 - off) + sheet[1] * off
         o = np.where((ws >= 0.5)[..., None], day[y:y + CHUNK], night[y:y + CHUNK])
         band = (ws > 0.002) & (ws < 0.998)
         if band.any():
@@ -374,7 +388,7 @@ def render(map_id, t, mode="follow", quality=95, **kw):
 
 def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon=True, tomte=True, snow=False):
     """The picture (PIL image) of map_id at time t (aware datetime). home = (lat, lon) for the
-    home-light mode; layers draw data on top (artmode/layers.py), each given a Context with `data`.
+    home-light mode and for the paper round the polar discs (P1); layers draw data on top (artmode/layers.py), each given a Context with `data`.
     moon: False leaves the moon and its ground track off (input_boolean.atlas_frame_moon).
     tomte: on The World (W1 maps), 1-24 December, the daily gråtomte and Santa on Christmas Eve (artmode/tomte.py).
     snow: lay the day's snow and ice into a map shipped as layers (artmode/stack.py); a map without a snow sheet
@@ -386,13 +400,15 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
     shown, forced = stack.resolve(map_id)
     grid = Grid(map_id) if shown == map_id else _grid_of(map_id, shown)
     s = ephem.sun_vec(t)
+    at_home = float(_smooth((math.sin(ephem.elevation(s, ephem.place_vec(*home))) - LO) / SPAN))
+    wmap = sheet = None
     if mode == "follow":
-        w = grid.weight(s)
+        w = wmap = grid.weight(s)
+        if grid.discs is not None:              # the polar pair: each pole under its own sun, the paper under home's
+            sheet = (grid.discs, at_home)
+            w = np.where(grid.ok, w, np.float32(at_home))
     else:
-        if mode == "home":
-            wh = float(_smooth((math.sin(ephem.elevation(s, ephem.place_vec(*home))) - LO) / SPAN))
-        else:
-            wh = 1.0 if mode == "day" else 0.0
+        wh = at_home if mode == "home" else 1.0 if mode == "day" else 0.0
         w = np.full((grid.gh, grid.gw), wh, np.float32)
 
     if live.is_live(map_id):
@@ -409,7 +425,7 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
     elif w.max() <= 0:
         img = load(f"{map_id}N_4k").copy()
     else:
-        img = _lit(load(f"{map_id}_4k"), load(f"{map_id}N_4k"), w)
+        img = _lit(load(f"{map_id}_4k"), load(f"{map_id}N_4k"), w if wmap is None else wmap, sheet)
 
     m = ephem.moon_vec(t)
     k = ephem.lit_fraction(t)
@@ -431,7 +447,7 @@ def render_image(map_id, t, mode="follow", home=HOME, layers=(), data=None, moon
     elif moon:
         # on its arc as seen from the map's centre: along the edge it crosses the sky on, east on the right, over
         # any panel there (user 2026-11-26)
-        moon_at = sky_place(m, s, grid.centre)
+        moon_at = sky_place(m, s, grid.centre if grid.discs is None else home)   # two poles: the sky at home
 
     if moon_at and _moon_base() is None:     # no moon picture: the inked phase symbol
         _disc(img, moon_at[0], moon_at[1], k, moon_at[2], dayness(moon_at[0], moon_at[1]))

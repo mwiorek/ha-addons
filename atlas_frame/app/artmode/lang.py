@@ -32,6 +32,7 @@ STRINGS = {
         "{src} chart of {d}": "{src}-karta från {d}", "No {src} chart since {d}: no snow shown":
             "Ingen {src}-karta sedan {d}: ingen snö visas",
         "No {src} chart yet: no snow shown": "Ingen {src}-karta än: ingen snö visas",
+        "No ice chart yet": "Ingen iskarta än", "Arctic {n} · Antarctic {s}": "Arktis {n} · Antarktis {s}",
         "GFS, {d}": "GFS, {d}", "No live data: the 1970 to 2000 average": "Inga aktuella data: medel för 1970 till 2000",
     },
 }
@@ -77,6 +78,13 @@ def utc_date(secs, with_year=True, with_time=False):
     mon = MONTHS_SHORT[LANG][g.tm_mon - 1] if LANG in MONTHS_SHORT else time.strftime("%b", g)
     out = f"{g.tm_mday} {mon}" + (f" {g.tm_year}" if with_year else "")
     return out + (time.strftime(" %H:%M UTC", g) if with_time else "")
+
+
+def long_date(secs, with_year=True):
+    """'27 December 2026' / '27 december 2026': the UTC day of a data source, written out for a title."""
+    g = time.gmtime(secs)
+    mon = MONTHS[LANG][g.tm_mon - 1] if LANG in MONTHS else time.strftime("%B", g)
+    return f"{g.tm_mday} {mon}" + (f" {g.tm_year}" if with_year else "")
 
 
 def suffix():
