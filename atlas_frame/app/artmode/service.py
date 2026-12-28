@@ -52,8 +52,8 @@ ALL_MAPS += [r + "S" for r in SNOW_REGIONS]
 # snow is a cell state, as for the regions (`L1:B*P`): a map with its snow on shows as its live snow twin (render.py).
 LOCAL = {"L1": "Stockholm city", "L2": "Årsta", "L3": "Stockholms län", "L4": "Göteborg city", "L5": "Västra Götaland",
          "L6": "London city", "L7": "Paris city", "L8": "Copenhagen city", "L9": "Berlin city", "L10": "Barcelona city"}
-LOCAL_FORMS = {"L1": "P", "L2": "", "L3": "P", "L4": "P", "L5": "P",     # Årsta has no population form,
-               "L6": "", "L7": "", "L8": "", "L9": "", "L10": ""}       # nor the cities abroad (SCB's data is Sweden's)
+LOCAL_FORMS = {"L1": "P", "L2": "", "L3": "P", "L4": "P", "L5": "P",     # Årsta has no population form; the cities
+               "L6": "P", "L7": "P", "L8": "P", "L9": "P", "L10": "P"}  # abroad have theirs from their own census
 _LOCAL_IDS = []
 for _l, _n in LOCAL.items():
     NAMES[_l] = _n

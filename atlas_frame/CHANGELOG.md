@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.35
+- **Population maps for the five cities abroad (map pack):** London (`L6P`), Paris (`L7P`), Copenhagen (`L8P`), Berlin (`L9P`) and Barcelona (`L10P`), drawn as Stockholm city's is: each census area's people spread onto its buildings. From each country's own census: ONS Census 2021 by LSOA, INSEE 2022 by IRIS, Eurostat's 2021 census grid at 1 km (Statistics Denmark's own areas could not be reached), Zensus 2022 on its 100 m grid and INE's Censo 2021 by sección. By day and by night, with the snow state; the maps card's *Population* column and the rotation words `local` and `population` include them, and each shows once its map pack is installed.
+
 ## 0.5.34
 - **The Polar Regions (`P1`, map pack):** the Arctic and Antarctica side by side, always with the day's snow and sea ice from the two NOAA charts. One map for the whole year: the ice moves, the map stays, and the title plate gives the charts' date. Two fine lines show the sea ice at its greatest and least that year.
 - **Each pole under its own sun.** Polar night over one disc and the midnight sun over the other, as it is that hour; the paper round them takes the light at home, and by night the ice is moonlit grey so the names stay readable. By day and by night, in English and Swedish.
