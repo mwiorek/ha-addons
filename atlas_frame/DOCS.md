@@ -203,7 +203,10 @@ rotation word `local` puts them all in; the maps card has a row for each.
 
 Five cities abroad follow at Stockholm city's scale (28 x 16 km), so they compare: **London** (`L6`), **Paris** (`L7`),
 **Copenhagen** (`L8`), **Berlin** (`L9`) and **Barcelona** (`L10`), each divided into its own boroughs, arrondissements,
-bydele, Ortsteile or districts by their borders on one land colour, with its metro by its own mark. They have the snow state but no population map.
+bydele, Ortsteile or districts by their borders on one land colour, with its metro by its own mark. Each has its
+population map too (`L6P` ... `L10P`), from its own country's census: ONS Census 2021 by LSOA (London), INSEE 2022 by
+IRIS (Paris), Eurostat's 2021 census grid at 1 km (Copenhagen), Zensus 2022 on its 100 m grid (Berlin) and INE's
+Censo 2021 by sección (Barcelona), each spread onto the buildings as Stockholm's is.
 
 Their snow state (the snowflake on the card, `L1*` in a row, or `L1S` as an id) shows the day's snow and ice from the
 1 km snow chart (NOAA IMS), fetched for the map's own region alone every 3 hours and kept 7 days. Lakes and the sea
